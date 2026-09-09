@@ -89,9 +89,3 @@ function uint8ArrayToBase64(bytes) {
     }
     return btoa(binary);
 }
-
-export {
-    deriveKey,
-    encryptMessage,
-    decryptMessage
-};
