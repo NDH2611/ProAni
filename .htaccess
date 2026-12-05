@@ -1,0 +1,8 @@
+Options -Indexes
+RewriteEngine On
+RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L,NC]
+RewriteRule ^(?:database|tests|recipients|storage|docs|tools)(?:/|$) - [F,L,NC]
+<FilesMatch "(?i)^(project_guide\.pdf|README\.md|.*\.sql|.*\.log|database\.local\.php)$">
+    Require all denied
+</FilesMatch>
+ErrorDocument 403 default

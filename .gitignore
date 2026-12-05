@@ -28,3 +28,7 @@ Thumbs.db
 # Build / generated files
 dist/
 build/
+# ProAni private configuration and data
+vendor/
+api/config/database.local.php
+storage/

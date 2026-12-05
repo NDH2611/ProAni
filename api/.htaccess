@@ -1,0 +1,5 @@
+Options -Indexes
+RewriteEngine On
+RewriteRule ^(?:core|routes|config)(?:/|$) - [F,L,NC]
+RewriteRule ^index\.php$ - [L]
+RewriteRule ^ index.php [L,QSA]
