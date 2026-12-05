@@ -1,15 +1,8 @@
-const OCCASIONS = {
-    "20-10": {
-        name: "Ngày Phụ nữ Việt Nam",
-        defaultRecipient: "test-recipient"
-    },
-
-    default: {
-        name: "Special Occasion",
-        defaultRecipient: "test-recipient"
-    }
-};
-
-function getOccasionsConfig(key) {
-    return OCCASIONS[key] || OCCASIONS.default;
-}
+'use strict';
+const albumPhoto=()=>({date:'',title:'',description:''});
+const OCCASION_REGISTRY = Object.freeze([
+ {id:'art',name:'Tranh',icon:'🎨',layout:'art',create:()=>({date:'',title:'',message:''}),addLabel:'+ Thêm trang'},
+ {id:'diary',name:'Nhật kí',icon:'📖',layout:'diary',create:()=>({left:'',right:''}),addLabel:'+ Thêm trang'},
+ {id:'album',name:'Album',icon:'🖼️',layout:'album',create:()=>({left:albumPhoto(),right:albumPhoto()}),addLabel:'+ Thêm 2 trang'},
+ {id:'voice',name:'Lời nhắn',icon:'🎙️',layout:'voice',create:()=>({title:'',author:'',date:'',note:''}),addLabel:'+ Thêm lời nhắn'}
+]);

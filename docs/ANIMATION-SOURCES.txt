@@ -1,0 +1,8 @@
+Heart on Fire: Noto Color Emoji Animated 17.0, direct Emojipedia GIF URL in index.html.
+Growing Heart: Microsoft Fluent animated, WebP from animatemojis.com (MIT, Microsoft). Exact Teams 15.1 animation equivalence not verified.
+External downloads could not be performed in build environment. The browser loads these URLs directly; Internet required. No screenshot-based fake animations. To run offline download the actual GIF/WebP and change the corresponding img src to local assets.
+
+R28:
+- Laptop hinge geometry reference: https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Transforms and https://css3dlab.edgarasneverdauskas.com/models/laptop/ ; implementation is local CSS.
+- Madara eye: original user-supplied reference image from R25, circular alpha crop (not redrawn).
+- Explosion: seven frames extracted from user-supplied reference sheet; source/license not established, for private preview only. For public release substitute a verified CC0 animation, e.g. https://opengameart.org/content/explosion-animation .
