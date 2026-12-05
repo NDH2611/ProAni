@@ -1,9 +1,15 @@
 # Dependencies
 node_modules/
 
-# Environment variables
+# Private configuration
 .env
 .env.local
+assets/js/config.local.js
+assets/js/preview/config.local.js
+
+# Private data
+recipients/
+project_guide.pdf
 
 # Logs
 *.log

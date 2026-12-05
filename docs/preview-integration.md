@@ -1,0 +1,1 @@
+R33 UI integration. Run via Apache at localhost/ProAni/. Copy config.example.js to config.local.js; ignore the local file in Git. Demo only: frontend passcode is visible in browser, IndexedDB is unencrypted and origin-local. Do not publish private data or unverified artwork. See ANIMATION-SOURCES.txt.
