@@ -28,7 +28,7 @@ function backupManifest(string $dir,string $pass): array {
     $key=backupKey($pass,$salt);$plain=sodium_crypto_aead_xchacha20poly1305_ietf_decrypt($cipher,'ProAni backup v1',$nonce,$key);if($plain===false)throw new RuntimeException('Wrong passphrase or damaged manifest');
     $m=json_decode($plain,true,8,JSON_THROW_ON_ERROR);return [$key,$m];
 }
-function backupNameValid(string $name): bool {return in_array($name,['database.json','database.local.php','auth-date.local.php','media-config.json'],true)||preg_match('~^media/[a-f0-9]{64}\.(?:bin|json)$~D',$name)===1;}
+function backupNameValid(string $name): bool {return in_array($name,['database.json','database.local.php','auth-date.local.php','media-config.json','privacy-state.enc'],true)||preg_match('~^media/[a-f0-9]{64}\.(?:bin|json)$~D',$name)===1;}
 function backupVerify(string $dir,string $pass,?string $dest=null): int {
     [$key,$m]=backupManifest($dir,$pass);$count=0;$seen=[];
     foreach(['database.json','database.local.php','auth-date.local.php','media-config.json'] as $required)if(!isset($m[$required]))throw new RuntimeException('Missing required entry');
@@ -42,6 +42,7 @@ function backupCreate(string $dir,string $pass): int {
         backupString($dir,'database.json',json_encode($db,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$key,$m);
         foreach(['database.local.php','auth-date.local.php'] as $name)backupFile($dir,$name,$root.'/api/config/'.$name,$key,$m);
         $cfg=dirname($root,2).'/proani-private/media-config.json';backupFile($dir,'media-config.json',$cfg,$key,$m);
+        $privacy=dirname($cfg).'/privacy-state.enc';if(is_file($privacy))backupFile($dir,'privacy-state.enc',$privacy,$key,$m);
         foreach(new DirectoryIterator($c['dir']) as $f){if($f->isDot()||$f->getFilename()==='.lock')continue;$name='media/'.$f->getFilename();if(!$f->isFile()||!backupNameValid($name))throw new RuntimeException('Unexpected media file; review required');backupFile($dir,$name,$f->getPathname(),$key,$m);}
         foreach($m as $name=>$entry){if(str_ends_with($name,'.bin')&&!isset($m[substr($name,0,-4).'.json']))throw new RuntimeException('Unpaired media');if(str_starts_with($name,'media/')&&str_ends_with($name,'.json')&&!isset($m[substr($name,0,-5).'.bin']))throw new RuntimeException('Unpaired media');}
         $nonce=random_bytes(24);$cipher=sodium_crypto_aead_xchacha20poly1305_ietf_encrypt(json_encode($m,JSON_THROW_ON_ERROR),'ProAni backup v1',$nonce,$key);$json=json_encode(['version'=>1,'salt'=>base64_encode($salt),'nonce'=>base64_encode($nonce),'cipher'=>base64_encode($cipher)],JSON_THROW_ON_ERROR);if(file_put_contents($dir.'/manifest.json',$json)!==strlen($json))throw new RuntimeException('Manifest write failed');
