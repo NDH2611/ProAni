@@ -56,5 +56,14 @@ try{
  }
  if(!(Test-Path (Join-Path $dest 'verified.txt'))){throw 'No verified marker'}
  (Get-Date).ToUniversalTime().ToString('o')|Set-Content -LiteralPath $stamp -Encoding ASCII
+ if($Scheduled){
+  $evidence=Join-Path $root 'last-scheduled-success.json'
+  $temporary=$evidence+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
+  try{
+   $record=[ordered]@{snapshot=$name;completedUtc=(Get-Date).ToUniversalTime().ToString('o');runtime=$Runtime}
+   [IO.File]::WriteAllText($temporary,($record|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
+   Move-Item -LiteralPath $temporary -Destination $evidence -Force
+  }finally{if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}}
+ }
  Write-Host 'PASS verified incremental snapshot; old snapshots retained'
 }finally{try{if($startedDb){& docker @dc stop db;if($LASTEXITCODE -ne 0){throw 'Scheduled database stop failed'}}}finally{$env:PROANI_PRIVATE_DIR=$oldP;$env:PROANI_CONFIG_DIR=$oldC;if($ptr -ne [IntPtr]::Zero){[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)};if($secret){$secret.Dispose()};$pass=$null;if($lock){$lock.Dispose()};if($operationLock){$operationLock.Dispose()}}}
