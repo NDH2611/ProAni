@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/../core/privacy-access.php';
 require_once __DIR__ . '/../core/auth.php';
 require_once __DIR__ . '/../core/media.php';
 require_once __DIR__ . '/../core/book-crypto.php';
@@ -86,13 +87,13 @@ function mergePageOps(array $rows,array $meta,array $ops): array {
     return ['rows'=>$out,'pages'=>$versions,'conflicts'=>$conflicts,'changed'=>$changed];
 }
 function bookGet(string $id): never {
-    requireUser();session_write_close();
+    requireUser();session_write_close();requirePrivacyConsent();
     $stmt=database()->prepare('SELECT revision,content,page_versions,updated_at FROM shared_books WHERE book_id=?');$stmt->execute([$id]);$row=$stmt->fetch();
     if(!$row)errorResponse('Book unavailable',503);
     successResponse(bookSnapshot($id,$row));
 }
 function bookSave(string $id): never {
-    $uid=requireUser();requireCsrf();session_write_close();
+    $uid=requireUser();requireCsrf();session_write_close();requirePrivacyConsent();
     $type=strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0]));if($type!=='application/json')errorResponse('JSON required',415);
     if((int)($_SERVER['CONTENT_LENGTH']??0)>BOOK_MAX_BYTES)errorResponse('Book too large',413);
     $raw=file_get_contents('php://input',false,null,0,BOOK_MAX_BYTES+1);

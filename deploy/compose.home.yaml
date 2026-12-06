@@ -8,8 +8,12 @@ services:
     volumes:
       - ./home-https.conf:/etc/apache2/conf-enabled/zz-proani-home-https.conf:ro
   gate:
-    image: node:22-alpine
-    command: [node, /app/home-gate.mjs]
+    image: proani-passkey-gate:1.0.0
+    build: ./passkey-production
+    command: [node, /app/entry.mjs]
+    environment:
+      PROANI_GATE_MODE: ${PROANI_GATE_MODE:-passkey}
+      PROANI_GATE_PROJECT: ${PROANI_GATE_PROJECT:-proanihome}
     user: '1000:1000'
     read_only: true
     cap_drop: [ALL]
@@ -22,6 +26,7 @@ services:
     volumes:
       - ./home-gate.mjs:/app/home-gate.mjs:ro
       - ${PROANI_CONFIG_DIR:?Set config directory}/gate-hashes.json:/run/proani/gate-hashes.json:ro
+      - ${PROANI_CONFIG_DIR:?Set config directory}/passkeys:/state
     restart: 'no'
     mem_limit: 128m
     cpus: 0.35

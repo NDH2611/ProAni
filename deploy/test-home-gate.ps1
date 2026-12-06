@@ -12,13 +12,15 @@ if($LASTEXITCODE -ne 0){throw 'Start Docker Desktop only for this test'}
 $name='proanigatefixture'+[Guid]::NewGuid().ToString('N').Substring(0,12)
 $dir=Join-Path $env:TEMP $name
 New-Item -ItemType Directory -Path $dir | Out-Null
-$oldP=$env:PROANI_PRIVATE_DIR;$oldC=$env:PROANI_CONFIG_DIR
+$oldP=$env:PROANI_PRIVATE_DIR;$oldC=$env:PROANI_CONFIG_DIR;$oldM=$env:PROANI_GATE_MODE
+$oldG=$env:PROANI_GATE_PROJECT;$env:PROANI_GATE_MODE='legacy-fixture';$env:PROANI_GATE_PROJECT=$name
 function DC { & docker compose -p $name -f deploy/compose.yaml -f deploy/compose.home.yaml @args;if($LASTEXITCODE -ne 0){throw 'Fixture compose command failed'} }
 $started=$false
 try{
  & $php deploy/fixture-config.php $dir;if($LASTEXITCODE -ne 0){throw 'Fixture config failed'}
  & $php deploy/home-fixture-seed.php $dir;if($LASTEXITCODE -ne 0){throw 'Fixture seed failed'}
  $env:PROANI_PRIVATE_DIR=($dir+'\private').Replace('\','/');$env:PROANI_CONFIG_DIR=($dir+'\config').Replace('\','/')
+ New-Item -ItemType Directory -Path (Join-Path $dir 'config/passkeys') -Force|Out-Null
  $config=DC config --format json | Out-String | ConvertFrom-Json
  if(@($config.services.web.ports | Where-Object {$_}).Count -ne 0 -or @($config.services.db.ports | Where-Object {$_}).Count -ne 0){throw 'Backend port exposure detected'}
  $ports=@($config.services.gate.ports);if($ports.Count -ne 1 -or $ports[0].host_ip -ne '127.0.0.1' -or "$($ports[0].published)" -ne '18081'){throw 'Gate port not loopback only'}
@@ -31,7 +33,7 @@ try{
  Write-Host 'PASS isolated Docker edge and application regression'
 }finally{
  try{if($started){DC down -v --remove-orphans};Remove-Item -LiteralPath $dir -Recurse -Force}catch{Write-Warning "Fixture cleanup failed; retained only $name / $dir";throw}
- finally{$env:PROANI_PRIVATE_DIR=$oldP;$env:PROANI_CONFIG_DIR=$oldC}
+ finally{$env:PROANI_PRIVATE_DIR=$oldP;$env:PROANI_CONFIG_DIR=$oldC;$env:PROANI_GATE_MODE=$oldM;$env:PROANI_GATE_PROJECT=$oldG}
 }
 Write-Host 'TOTAL: 5/5 groups PASS (gate, gateway, isolation, authenticated Docker, cleanup)'
 Write-Host 'No real data or tunnel used. Quit Docker Desktop after test.'

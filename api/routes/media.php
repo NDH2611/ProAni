@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/../core/privacy-access.php';
 require_once __DIR__.'/../core/auth.php';
 require_once __DIR__.'/../core/media.php';
 function mediaConfigForHttp(): array {
@@ -11,11 +12,11 @@ function mediaConfigForHttp(): array {
     }
 }
 function mediaQuotaHandler(): never {
-    requireUser();session_write_close();$c=mediaConfigForHttp();$used=mediaUsage($c);$size=filter_var($_GET['size']??0,FILTER_VALIDATE_INT);if($size===false||$size<0||$size>104857600)errorResponse('File too large',413);
+    requireUser();session_write_close();requirePrivacyConsent();$c=mediaConfigForHttp();$used=mediaUsage($c);$size=filter_var($_GET['size']??0,FILTER_VALIDATE_INT);if($size===false||$size<0||$size>104857600)errorResponse('File too large',413);
     successResponse(['used'=>$used,'quota'=>$c['quota'],'allowed'=>$size===0||mediaFits($c,$size)]);
 }
 function mediaUploadHandler(): never {
-    requireUser();requireCsrf();session_write_close();$c=mediaConfigForHttp();
+    requireUser();requireCsrf();session_write_close();requirePrivacyConsent();$c=mediaConfigForHttp();
     $f=$_FILES['file']??null;if(!is_array($f)||($f['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($f['tmp_name']??''))errorResponse('Upload rejected by PHP or missing file',413);
     $path=$f['tmp_name'];$size=filesize($path);$mime=(new finfo(FILEINFO_MIME_TYPE))->file($path);
     $mime=match($mime){'video/webm'=>'audio/webm','application/ogg'=>'audio/ogg','audio/x-wav'=>'audio/wav','audio/x-flac'=>'audio/flac','audio/x-m4a'=>'audio/mp4',default=>$mime};
@@ -37,7 +38,7 @@ function mediaUploadHandler(): never {
     successResponse($result);
 }
 function mediaFileHandler(): never {
-    requireUser();session_write_close();$c=mediaConfigForHttp();$id=$_GET['id']??'';if(!is_string($id))errorResponse('Not found',404);$m=mediaMeta($c,$id);if(!$m)errorResponse('Not found',404);
+    requireUser();session_write_close();requirePrivacyConsent();$c=mediaConfigForHttp();$id=$_GET['id']??'';if(!is_string($id))errorResponse('Not found',404);$m=mediaMeta($c,$id);if(!$m)errorResponse('Not found',404);
     // Authenticate the complete object before emitting any bytes. Verify first, then stream; no plaintext download temp file.
     $in=fopen($c['dir'].'/'.$id.'.bin','rb');
     try{mediaDecrypt($in,null,$c['key'],(int)$m['size'],$id);rewind($in);if(ob_get_level())ob_end_clean();header('Content-Type: '.$m['mime']);header('Content-Length: '.$m['size']);header('Cache-Control: private, no-store');header('X-Content-Type-Options: nosniff');header('Accept-Ranges: none');mediaDecrypt($in,fopen('php://output','wb'),$c['key'],(int)$m['size']);}finally{fclose($in);}exit;

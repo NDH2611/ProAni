@@ -18,7 +18,8 @@ if($Action -eq 'Prepare'){
  return
 }
 if(!(Test-Path -LiteralPath (Join-Path $root 'prepared.txt'))){throw 'Prepare runtime first'}
-$oldP=$env:PROANI_PRIVATE_DIR;$oldC=$env:PROANI_CONFIG_DIR
+$oldP=$env:PROANI_PRIVATE_DIR;$oldC=$env:PROANI_CONFIG_DIR;$oldM=$env:PROANI_GATE_MODE
+$env:PROANI_GATE_MODE='passkey'
 $env:PROANI_PRIVATE_DIR=($root+'\private').Replace('\','/');$env:PROANI_CONFIG_DIR=($root+'\config').Replace('\','/')
 function DC { & docker compose -p $name -f deploy/compose.yaml -f deploy/compose.home.yaml @args;if($LASTEXITCODE -ne 0){throw 'Home compose command failed'} }
 try{
@@ -28,6 +29,7 @@ try{
    DC stop;Write-Host 'PASS home containers stopped; data volume retained. Quit Docker Desktop if unused.';return
  }
  CheckApache
+ if(!(Test-Path (Join-Path $root 'config/passkeys/state.json'))){throw 'Passkey state missing: run release setup before Start'}
  if(!(Test-Path (Join-Path $root 'ready.txt')) -and !(Test-Path (Join-Path $root 'seed.json'))){throw 'No import seed and no successful readiness marker; do not start'}
  $config=DC config --format json | Out-String | ConvertFrom-Json
  if(@($config.services.web.ports | Where-Object {$_}).Count -ne 0 -or @($config.services.db.ports | Where-Object {$_}).Count -ne 0){throw 'Unsafe backend port exposure'}
@@ -45,4 +47,4 @@ try{
    Write-Host 'PASS home runtime running; LOOPBACK ONLY. No Funnel started.'
    Write-Host 'Do not start XAMPP Apache while Docker is the writable runtime.'
  }catch{try{DC stop}catch{Write-Warning 'Stop home project manually'};throw}
-}finally{$env:PROANI_PRIVATE_DIR=$oldP;$env:PROANI_CONFIG_DIR=$oldC}
+}finally{$env:PROANI_PRIVATE_DIR=$oldP;$env:PROANI_CONFIG_DIR=$oldC;$env:PROANI_GATE_MODE=$oldM}

@@ -1,5 +1,6 @@
-param([ValidateSet('Xampp','Docker')][string]$Runtime='Xampp',[switch]$Configure,[switch]$Disable,[switch]$RunNow,[switch]$Scheduled)
+param([ValidateSet('Xampp','Docker')][string]$Runtime='Xampp',[switch]$Configure,[switch]$Disable,[switch]$RunNow,[switch]$Scheduled,[switch]$ScheduledDrill)
 $ErrorActionPreference='Stop'
+if($ScheduledDrill -and (!$Scheduled -or !$RunNow -or $Runtime -ne 'Docker')){throw 'Invalid scheduled drill mode'}
 $project=Split-Path $PSScriptRoot;$root='C:\xampp\proani-private\backups-incremental';$runtimeDir='C:\xampp\proani-private\home-runtime';$task='ProAni-Incremental-Offline-Backup';$php='C:\xampp\php\php.exe'
 Set-Location -LiteralPath $project
 $credential=Join-Path $root 'passphrase.dpapi';$stamp=Join-Path $root 'last-success.txt'
@@ -57,10 +58,10 @@ try{
  if(!(Test-Path (Join-Path $dest 'verified.txt'))){throw 'No verified marker'}
  (Get-Date).ToUniversalTime().ToString('o')|Set-Content -LiteralPath $stamp -Encoding ASCII
  if($Scheduled){
-  $evidence=Join-Path $root 'last-scheduled-success.json'
+  $evidence=Join-Path $root $(if($ScheduledDrill){'last-scheduled-drill.json'}else{'last-scheduled-success.json'})
   $temporary=$evidence+'.'+[guid]::NewGuid().ToString('N')+'.tmp'
   try{
-   $record=[ordered]@{snapshot=$name;completedUtc=(Get-Date).ToUniversalTime().ToString('o');runtime=$Runtime}
+   $record=[ordered]@{snapshot=$name;completedUtc=(Get-Date).ToUniversalTime().ToString('o');runtime=$Runtime;kind=$(if($ScheduledDrill){'manual-task-drill'}else{'scheduled-mode'})}
    [IO.File]::WriteAllText($temporary,($record|ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
    Move-Item -LiteralPath $temporary -Destination $evidence -Force
   }finally{if(Test-Path -LiteralPath $temporary){Remove-Item -LiteralPath $temporary -Force}}
