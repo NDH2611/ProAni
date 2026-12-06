@@ -1,0 +1,34 @@
+# Add to compose.yaml; removes direct published web port. Tunnel must target only 18081.
+services:
+  db:
+    networks: [backend]
+  web:
+    ports: !reset []
+    networks: [backend, edge]
+    volumes:
+      - ./home-https.conf:/etc/apache2/conf-enabled/zz-proani-home-https.conf:ro
+  gate:
+    image: node:22-alpine
+    command: [node, /app/home-gate.mjs]
+    user: '1000:1000'
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    init: true
+    depends_on:
+      web: {condition: service_started}
+    networks: [edge]
+    ports: ['127.0.0.1:18081:8080']
+    volumes:
+      - ./home-gate.mjs:/app/home-gate.mjs:ro
+      - ${PROANI_CONFIG_DIR:?Set config directory}/gate-hashes.json:/run/proani/gate-hashes.json:ro
+    restart: 'no'
+    mem_limit: 128m
+    cpus: 0.35
+    logging:
+      options: {max-size: '1m', max-file: '2'}
+networks:
+  backend:
+    internal: true
+  edge:
+    internal: false
