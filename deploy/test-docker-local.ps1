@@ -28,7 +28,16 @@ try {
         Write-Host "PASS $path denied"
     }
     # Check from container loopback: HTTP authentication deliberately refuses non-loopback clients.
-    RunCompose exec -T web php -r '$c=stream_context_create(["http"=>["ignore_errors"=>true]]);file_get_contents("http://127.0.0.1/ProAni/api/v1/books/diary",false,$c);exit(str_contains($http_response_header[0]??""," 401 ")?0:1);'
+    $probe = @'
+<?php
+$c = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 10]]);
+file_get_contents('http://127.0.0.1/ProAni/api/v1/books/diary', false, $c);
+$status = $http_response_header[0] ?? '';
+echo $status, PHP_EOL;
+exit(str_contains($status, ' 401 ') ? 0 : 1);
+'@
+    $probe | & docker compose -p $name -f deploy/compose.yaml exec -T web php
+    if($LASTEXITCODE -ne 0){throw 'Guest rejection probe failed'}
     Write-Host 'PASS guest rejected'
     Write-Host 'TOTAL: 6/6 HTTP checks PASS (isolated fixture; not authenticated production regression)'
 } finally {
