@@ -2,11 +2,11 @@
 #login #laptopWake[hidden],#login #bootScreen[hidden],#login #loginPanel[hidden]{display:none!important;pointer-events:none!important}
 #login .pc:not([data-state=closed]) #laptopWake{pointer-events:none!important}
 #login .pc[data-state=opening] #powerButton,#login .pc[data-state=open] #powerButton,#login .pc[data-state=powering] #powerButton{pointer-events:auto;touch-action:manipulation}
-#login .pc,#login .pc-lid,#login .pc[data-state=closed] .pc-lid{transition-duration:.65s}
+#login .pc,#login .pc-lid,#login .pc[data-state=closed] .pc-lid{transition-duration:1s}
 #login .pc-glass{transition:none}
 #login .pc[data-state=powering] .pc-glass,#login .pc[data-state=ready] .pc-glass{background:radial-gradient(ellipse,#fffaf5,#f5dce7)!important}
 #book.screen.active{animation:none!important}
-.flip-sheet.next,.flip-sheet.prev{animation-duration:.9s!important;box-shadow:none}
+.flip-sheet.next,.flip-sheet.prev{animation-duration:1s!important;box-shadow:none}
 .flip-sheet .flip-face,.flip-sheet .flip-face *{animation:none!important;transition:none!important;filter:none!important}
 .cover-hinged,.cover-volume{will-change:transform}
 .cover-ornament img{filter:none}

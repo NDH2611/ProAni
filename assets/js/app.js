@@ -21,7 +21,7 @@ function resumeMotion(){last=0;lastBackground=0;wakeRender();}
 const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
 function motionAllowed(){return !paused&&!reducedMotion.matches;}
 async function go(name){
- if(coverBusy||bookOpening&&name==='login'||(authBusy&&screen==='occasion'))return;
+ if(coverBusy||flipBusy||bookOpening&&name==='login'||(authBusy&&screen==='occasion'))return;
  if(screen==='book'&&name!=='book'){if(pendingPhotos){alert('Đang xử lý ảnh. Vui lòng thử lại sau.');return;}if(voiceBusy()){alert('Hãy dừng ghi âm trước khi rời trang.');return;}if(saving){alert('Đang lưu nội dung. Vui lòng thử lại sau khi lưu xong.');return;}const state=saveStates.get(activeId());if(state.dirty&&!confirm('Có thay đổi chưa lưu. Vẫn quay lại?'))return;if(!state.dirty)state.message='';releaseAudio();}if(name==='login'&&hasDirty()&&!confirm('Có thay đổi chưa lưu. Vẫn khóa lại?'))return;
  if(screen==='occasion'&&name==='login'){if(authBusy)return;authBusy=true;try{await ProAniAuth.logout();}catch(e){alert('Chưa thể khóa phiên trên máy chủ. Hãy thử lại.');return;}finally{authBusy=false;}clearSharedBooks();goImmediate('login');laptopWake.hidden=true;setLoginBootState('ready');shutDown(true);return;}
  const opening=screen==='occasion'&&name==='book',closing=screen==='book'&&name==='occasion';
@@ -33,7 +33,7 @@ async function go(name){
    }finally{coverBusy=false;coverClosing=false;if(closing)resetBackground();else scheduleHeartLayout();resumeMotion();const target=opening?document.querySelector('.tool-back'):$('choice');target?.focus({preventScroll:true});}
  }else goImmediate(name);
 }
-function goImmediate(name){choiceEpoch++;choiceBusy=false;$('choice').disabled=false;$('choice').classList.remove('swap-out','swap-in');flipEpoch++;flipBusy=false;document.querySelectorAll('.flip-sheet').forEach(x=>x.remove());document.querySelector('.book-wrap').classList.remove('flipping');screen=name;document.body.dataset.screen=name;trail=[];conceal();document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='login'){resetLoginBoot();$('date').value='';renderSlots();}if(name==='occasion'){renderChoice();setTimeout(()=>{if(screen==='occasion'){getBooksReady().catch(()=>{});prepareBookMedia();warmSprites();}},100);}if(name==='book'){prepareBookMedia();renderBook();}refreshStatus();if(!coverClosing)resetBackground();last=0;clearLayer(tr);wakeRender();if(name==='book'&&!coverBusy)setTimeout(scheduleHeartLayout,400);requestAnimationFrame(()=>{if(coverBusy)return;const target=name==='login'?loginFocusTarget():name==='occasion'?$('choice'):name==='warning'?document.querySelector('#warning button'):document.querySelector('.tool-back');target?.focus({preventScroll:true});});}
+function goImmediate(name){choiceEpoch++;choiceBusy=false;$('choice').disabled=false;$('choice').classList.remove('swap-out','swap-in');flipEpoch++;flipBusy=false;$('leftPage').inert=$('rightPage').inert=false;document.querySelectorAll('.flip-sheet').forEach(x=>x.remove());document.querySelector('.book-wrap').classList.remove('flipping');screen=name;document.body.dataset.screen=name;trail=[];conceal();document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='login'){resetLoginBoot();$('date').value='';renderSlots();}if(name==='occasion'){renderChoice();setTimeout(()=>{if(screen==='occasion'){getBooksReady().catch(()=>{});prepareBookMedia();warmSprites();}},100);}if(name==='book'){prepareBookMedia();renderBook();}refreshStatus();if(!coverClosing)resetBackground();last=0;clearLayer(tr);wakeRender();if(name==='book'&&!coverBusy)setTimeout(scheduleHeartLayout,400);requestAnimationFrame(()=>{if(coverBusy)return;const target=name==='login'?loginFocusTarget():name==='occasion'?$('choice'):name==='warning'?document.querySelector('#warning button'):document.querySelector('.tool-back');target?.focus({preventScroll:true});});}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 let authStep='date';
 function authNotice(message=''){const el=$('authStatus');el.textContent=message;el.hidden=!message;}
@@ -130,8 +130,42 @@ function photo(item,key,label){
 function renderBook(){releaseAudio();const entry=entries[choice],items=currentItems();document.body.dataset.book=entry.layout;const a=items[page],left=$('leftPage'),right=$('rightPage');$('bookTitle').textContent=entry.name;$('pageCount').textContent=`${page+1} / ${items.length}`;$('addPage').textContent=entry.addLabel;$('deletePage').disabled=items.length<=1;left.replaceChildren();right.replaceChildren();BOOK_RENDERERS[entry.layout](a,left,right);$('prevPage').disabled=page===0;$('nextPage').disabled=page===items.length-1;}
 $('savePage').onclick=save;$('deletePage').onclick=()=>{if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy()||screen!=='book')return;const items=currentItems();if(items.length<=1){alert('Giữ lại ít nhất một trang. M có thể xóa nội dung trên trang này.');return;}if(!confirm('Xóa trang đang mở? Chỉ đồng bộ sau khi bấm Lưu.'))return;items.splice(page,1);page=Math.min(page,items.length-1);renderBook();changed();};$('addPage').onclick=()=>{if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy())return;const items=currentItems();items.push(entries[choice].create());page=items.length-1;renderBook();changed();};
 let flipBusy=false,flipEpoch=0;
-function snapshotPage(el){const clone=el.cloneNode(true);clone.removeAttribute('id');const sources=el.querySelectorAll('input,textarea');clone.querySelectorAll('input,textarea').forEach((e,i)=>{const src=sources[i];if(src)e.value=src.value;e.tabIndex=-1;});clone.querySelectorAll('audio').forEach(e=>e.remove());clone.querySelectorAll('button').forEach(e=>e.tabIndex=-1);clone.inert=true;return clone;}
-function changePage(delta){if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy()||screen!=='book')return;const count=currentItems().length,next=Math.max(0,Math.min(count-1,page+delta));if(next===page)return;if(paused||reducedMotion.matches){page=next;renderBook();return;}const wrap=document.querySelector('.book-wrap'),old=$ (delta>0?'rightPage':'leftPage'),rect=old.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),front=snapshotPage(old);flipBusy=true;const token=++flipEpoch;page=next;renderBook();const back=snapshotPage($(delta>0?'leftPage':'rightPage'));const sheet=element('div','','flip-sheet '+(delta>0?'next':'prev'));sheet.setAttribute('aria-hidden','true');Object.assign(sheet.style,{left:(rect.left-wr.left)+'px',top:(rect.top-wr.top)+'px',width:rect.width+'px',height:rect.height+'px'});front.classList.add('flip-face');back.classList.add('flip-face','back');sheet.append(front,back);wrap.append(sheet);wrap.classList.add('flipping');$('prevPage').disabled=$('nextPage').disabled=true;setTimeout(()=>{if(token!==flipEpoch)return;sheet.remove();wrap.classList.remove('flipping');flipBusy=false;$('prevPage').disabled=page===0;$('nextPage').disabled=page===count-1;resumeMotion();},920);}
+function snapshotPage(el){const clone=el.cloneNode(true);clone.removeAttribute('id');
+ const sources=el.querySelectorAll('input,textarea');clone.querySelectorAll('input,textarea').forEach((e,i)=>{const src=sources[i];if(src){if(e.type!=='file')e.value=src.value;e.scrollTop=src.scrollTop;}e.tabIndex=-1;});clone.querySelectorAll('audio').forEach(e=>e.remove());clone.querySelectorAll('button').forEach(e=>e.tabIndex=-1);clone.inert=true;
+ // All occasions: rotate the wrapper, never the paper itself.
+ // This keeps the normal page selectors (including :not(.flip-face)) active.
+ {
+  const layout=getComputedStyle(el),face=document.createElement('div');
+  for(const name of ['width','height','box-sizing','grid-template-rows','grid-template-columns','grid-auto-rows','grid-auto-columns','grid-auto-flow','row-gap','column-gap','padding-top','padding-right','padding-bottom','padding-left','min-height','min-width','align-items','justify-items','align-content','justify-content'])clone.style.setProperty(name,layout.getPropertyValue(name),'important');
+  clone.style.setProperty('margin','0','important');
+  clone.style.setProperty('max-width','none','important');clone.style.setProperty('max-height','none','important');
+  // Freeze the nested photo grid, not merely the paper's outer grid.
+  for(const selector of ['.photo-section','.photo-box','.editable','.art-sticker-wrap','.album-meta-row','.voice-panel','.voice-symbol','.voice-wave-shell','.voice-wave-mic']){
+   const originals=el.querySelectorAll(selector),copies=clone.querySelectorAll(selector);
+   originals.forEach((node,i)=>{const cs=getComputedStyle(node),copy=copies[i];for(const name of ['width','height','box-sizing','grid-template-rows','grid-template-columns','min-width','min-height','max-width','max-height'])copy.style.setProperty(name,cs.getPropertyValue(name),'important');});
+  }
+  face.append(clone);face.inert=true;return face;
+ }
+}
+function changePage(delta){
+ if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy()||screen!=='book')return;
+ const count=currentItems().length,next=Math.max(0,Math.min(count-1,page+delta));
+ if(next===page)return;
+ if(!motionAllowed()){page=next;renderBook();return;}
+ const wrap=document.querySelector('.book-wrap'),old=$(delta>0?'rightPage':'leftPage'),other=$(delta>0?'leftPage':'rightPage');
+ const rect=old.getBoundingClientRect(),wr=wrap.getBoundingClientRect(),front=snapshotPage(old),back=snapshotPage(other);
+ // Both faces show the current spread. Commit the next spread only after the turn.
+ const sheet=element('div','','flip-sheet '+(delta>0?'next':'prev'));sheet.setAttribute('aria-hidden','true');sheet.inert=true;
+ Object.assign(sheet.style,{left:(rect.left-wr.left)+'px',top:(rect.top-wr.top)+'px',width:rect.width+'px',height:rect.height+'px'});
+ front.classList.add('flip-face');back.classList.add('flip-face','back');sheet.append(front,back);
+ flipBusy=true;const token=++flipEpoch;wrap.append(sheet);wrap.classList.add('flipping');
+ $('leftPage').inert=$('rightPage').inert=true;
+ $('prevPage').disabled=$('nextPage').disabled=true;
+ let timer;
+ const finish=()=>{clearTimeout(timer);if(token!==flipEpoch||!flipBusy)return;sheet.remove();wrap.classList.remove('flipping');$('leftPage').inert=$('rightPage').inert=false;flipBusy=false;page=next;renderBook();resumeMotion();};
+ sheet.addEventListener('animationend',e=>{if(e.target===sheet)finish();});
+ timer=setTimeout(finish,1100);
+}
 $('prevPage').onclick=()=>changePage(-1);$('nextPage').onclick=()=>changePage(1);document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,[contenteditable]'))return;if(e.key==='ArrowLeft'){if(screen==='occasion')changeChoice(-1);else if(screen==='book')changePage(-1);}if(e.key==='ArrowRight'){if(screen==='occasion')changeChoice(1);else if(screen==='book')changePage(1);}if(e.key==='Escape'&&screen==='book')go('occasion');});
 const bg=$('background').getContext('2d'),tr=$('trail').getContext('2d');let W,H,D,trail=[],rain=[],orbit=[],last=0,lastSpawn=0,raf=0;let paused=reducedMotion.matches;
 let resizeFrame=0;
@@ -201,7 +235,7 @@ function loginFocusTarget(){return loginBootState==='ready'?password:loginBootSt
 function renderSlots(){} // Native input owns the actual caret and selection.
 function conceal(){clearTimeout(eyeTimer);revealPassword=false;password.type='password';eyeToggle.dataset.eye='closed';eyeToggle.setAttribute('aria-pressed','false');eyeToggle.setAttribute('aria-label','Hiện mật khẩu');}
 function resetLoginBoot(){setAuthStep('date');powerQueued=false;clearTimeout(openTimer);clearTimeout(powerTimer);clearTimeout(failTimer);conceal();setLoginBootState('closed');powerButton.setAttribute('aria-label','Bật nguồn laptop');loginPanel.hidden=true;bootScreen.hidden=true;loginFailFx.hidden=true;loginFailFx.classList.remove('play');loginFailFx.querySelectorAll('.pc-fragments').forEach(e=>e.remove());laptopWake.hidden=false;laptopWake.disabled=false;powerButton.disabled=true;password.value='';laptopShell.classList.remove('explode');}
-laptopWake.onclick=()=>{if(loginBootState!=='closed')return;setLoginBootState('opening');laptopWake.hidden=true;powerButton.disabled=false;openTimer=setTimeout(()=>{if(loginBootState!=='opening')return;setLoginBootState('open');if(powerQueued){powerQueued=false;startPower();}else powerButton.focus({preventScroll:true});},motionAllowed()?650:0);};
+laptopWake.onclick=()=>{if(loginBootState!=='closed')return;setLoginBootState('opening');const bootImage=bootScreen.querySelector('img');if(bootImage?.decode)bootImage.decode().catch(()=>{});laptopWake.hidden=true;powerButton.disabled=false;openTimer=setTimeout(()=>{if(loginBootState!=='opening')return;setLoginBootState('open');if(powerQueued){powerQueued=false;startPower();}else powerButton.focus({preventScroll:true});},motionAllowed()?1000:0);};
 function shutDown(animated=false){setAuthStep('date');powerQueued=false;clearTimeout(powerTimer);conceal();password.value='';loginPanel.hidden=true;bootScreen.hidden=true;const finish=()=>{if(animated&&motionAllowed()&&loginBootState!=='shutting-down')return;bootScreen.hidden=true;bootScreen.classList.remove('shutdown');bootScreen.querySelector('.boot-text').textContent='Đang khởi động...';setLoginBootState('open');powerButton.disabled=false;powerButton.setAttribute('aria-label','Bật nguồn laptop');powerButton.focus({preventScroll:true});};if(animated&&motionAllowed()){setLoginBootState('shutting-down');powerButton.disabled=true;bootScreen.querySelector('.boot-text').textContent='Shutting down…';bootScreen.classList.add('shutdown');bootScreen.hidden=false;powerTimer=setTimeout(finish,1000);}else finish();}
 function startPower(){
  if(loginBootState!=='open')return;
@@ -209,12 +243,14 @@ function startPower(){
  powerButton.setAttribute('aria-label','Đang khởi động laptop');powerButton.setAttribute('aria-busy','true');
  loginPanel.hidden=true;bootScreen.classList.remove('shutdown');bootScreen.hidden=false;
  const finish=()=>{if(loginBootState!=='powering')return;setLoginBootState('ready');loginPanel.hidden=false;bootScreen.hidden=true;powerButton.setAttribute('aria-label','Tắt nguồn laptop');password.focus({preventScroll:true});};
- powerTimer=setTimeout(finish,motionAllowed()?1000:0);
- // Network initialization is best-effort and cannot prevent the local power state.
- setTimeout(()=>{if(loginBootState==='powering'||loginBootState==='ready'){try{Promise.resolve(ProAniAuth.prepare()).catch(()=>{});}catch{}}},0);
+ // Give the power feedback a paint before starting the short boot interval.
+ // CSRF preparation remains mandatory in auth.js for every authenticated POST.
+ const motion=motionAllowed();
+ const ready=()=>{if(loginBootState!=='powering')return;finish();requestAnimationFrame(()=>{setTimeout(()=>{if(screen==='login'&&loginBootState==='ready'){try{Promise.resolve(ProAniAuth.prepare()).catch(()=>{});}catch{}}},0);});};
+ powerTimer=setTimeout(ready,motion?650:0);
 }
 powerButton.onclick=()=>{if(authBusy)return;switch(loginBootState){case 'opening':powerQueued=true;powerButton.classList.add('power-queued');break;case 'open':startPower();break;case 'ready':shutDown(true);break;default:break;}};
-$('foldLaptop').onclick=()=>{if(authBusy)return;if(!['open','ready','powering'].includes(loginBootState))return;shutDown();setLoginBootState('closing');powerButton.disabled=true;openTimer=setTimeout(()=>{resetLoginBoot();laptopWake.focus();},motionAllowed()?650:0);};
+$('foldLaptop').onclick=()=>{if(authBusy)return;if(!['open','ready','powering'].includes(loginBootState))return;shutDown();setLoginBootState('closing');powerButton.disabled=true;openTimer=setTimeout(()=>{resetLoginBoot();laptopWake.focus();},motionAllowed()?1000:0);};
 password.addEventListener('input',()=>{const pos=password.selectionStart;const before=password.value;password.value=before.replace(/[^0-9]/g,'').slice(0,password.maxLength);pinWarning(false);const n=before.slice(0,pos).replace(/[^0-9]/g,'').length;password.setSelectionRange(n,n);});
 eyeToggle.onclick=()=>{const a=password.selectionStart,b=password.selectionEnd;if(revealPassword){conceal();}else{revealPassword=true;password.type='text';eyeToggle.dataset.eye='spin';eyeToggle.setAttribute('aria-pressed','true');eyeToggle.setAttribute('aria-label','Ẩn mật khẩu');eyeTimer=setTimeout(()=>{if(revealPassword)eyeToggle.dataset.eye='madara';},motionAllowed()?1000:0);}password.focus();password.setSelectionRange(a,b);};
 const keyMap=new Map();const rows=[['Esc','F1','F2','F3','F4','F5','F6','F7','F8','F9','F10','F11','F12','Delete'],['`','1','2','3','4','5','6','7','8','9','0','-','=','Backspace'],['Tab','Q','W','E','R','T','Y','U','I','O','P','[',']','\\'],['CapsLock','A','S','D','F','G','H','J','K','L',';',"'",'Enter'],['Shift','Z','X','C','V','B','N','M',',','.','/','Shift'],['Control','Fn','Alt','Space','Alt','Control','←','↑','↓','→']];

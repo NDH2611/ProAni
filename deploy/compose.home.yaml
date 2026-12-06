@@ -7,6 +7,7 @@ services:
     networks: [backend, edge]
     volumes:
       - ./home-https.conf:/etc/apache2/conf-enabled/zz-proani-home-https.conf:ro
+      - "C:/xampp/proani-private/ui-assets/assets/media/ui:/srv/xampp/htdocs/ProAni/assets/media/ui:ro"
   gate:
     image: proani-passkey-gate:1.0.0
     build: ./passkey-production
