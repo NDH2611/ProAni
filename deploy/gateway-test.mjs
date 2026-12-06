@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import gateway,{destination} from './gateway.mjs';
+const env={ACTIVE_ORIGIN:'primary',PRIMARY_URL:'https://primary.example.ts.net/ProAni/',STANDBY_URL:'https://standby.example.ts.net/ProAni/'};
+const r=new Request('https://gateway.invalid/');
+assert.equal(gateway.fetch(r,env).headers.get('location'),env.PRIMARY_URL);
+assert.equal(gateway.fetch(r,{...env,ACTIVE_ORIGIN:'standby'}).headers.get('location'),env.STANDBY_URL);
+assert.equal(gateway.fetch(r,{...env,ACTIVE_ORIGIN:'maintenance'}).status,503);
+assert.equal(gateway.fetch(new Request(r.url,{method:'POST'}),env).status,405);
+for(const v of ['http://primary.example.ts.net/ProAni/','https://evil.invalid/ProAni/','https://primary.example.ts.net.evil.invalid/ProAni/','https://u:p@primary.example.ts.net/ProAni/','https://primary.example.ts.net/ProAni/?x=1'])assert.equal(destination({...env,PRIMARY_URL:v}),null);
+assert.equal(gateway.fetch(r,env).headers.get('cache-control'),'no-store');
+console.log('Gateway unit: 10/10 PASS');

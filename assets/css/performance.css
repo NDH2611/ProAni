@@ -1,0 +1,23 @@
+/* Fix 6: preserve layout; prioritize input and compositor motion. */
+#login #laptopWake[hidden],#login #bootScreen[hidden],#login #loginPanel[hidden]{display:none!important;pointer-events:none!important}
+#login .pc:not([data-state=closed]) #laptopWake{pointer-events:none!important}
+#login .pc[data-state=opening] #powerButton,#login .pc[data-state=open] #powerButton,#login .pc[data-state=powering] #powerButton{pointer-events:auto;touch-action:manipulation}
+#login .pc,#login .pc-lid,#login .pc[data-state=closed] .pc-lid{transition-duration:.65s}
+#login .pc-glass{transition:none}
+#login .pc[data-state=powering] .pc-glass,#login .pc[data-state=ready] .pc-glass{background:radial-gradient(ellipse,#fffaf5,#f5dce7)!important}
+#book.screen.active{animation:none!important}
+.flip-sheet.next,.flip-sheet.prev{animation-duration:.9s!important;box-shadow:none}
+.flip-sheet .flip-face,.flip-sheet .flip-face *{animation:none!important;transition:none!important;filter:none!important}
+.cover-hinged,.cover-volume{will-change:transform}
+.cover-ornament img{filter:none}
+@keyframes r27-eye-spin{from{transform:rotate(0deg)}to{transform:rotate(-1080deg)}}
+@keyframes eye-spin{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}
+.choice.swap-out #choiceIcon,.choice.swap-out #choiceName{animation-duration:.135s!important}
+.choice.swap-in #choiceIcon,.choice.swap-in #choiceName{animation-duration:.245s!important}
+@media(prefers-reduced-motion:reduce){#login .pc,#login .pc-lid{transition:none!important}}
+
+.book-tools > #deletePage{height:42px;min-height:42px;padding:0 8px}
+.book-tools > #deletePage:disabled{opacity:.45;cursor:not-allowed}
+/* Stage 4.1: swap only the two existing buttons. */
+#book.screen .book-tools > .tool-back{order:0!important}
+#book.screen .book-tools > #deletePage{order:1!important}

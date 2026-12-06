@@ -1,0 +1,18 @@
+import {existsSync,mkdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {newAccount,newTotp,readState,saveState,validateState} from './policy.mjs';
+const [action,dir,origin,account]=process.argv.slice(2),file=join(dir||'','state.json');
+if(!dir||!origin)throw Error('Arguments required');
+if(action==='Init'){
+ if(existsSync(file))throw Error('State already exists; no overwrite');
+ const a=newAccount(),b=newAccount();const state=validateState({version:1,origin,accounts:{hoa:a.record,huong:b.record}});
+ mkdirSync(dir,{recursive:true,mode:0o700});saveState(file,state);
+ console.log('Store these separate one-time enrollment codes in a password manager. Never send them in chat or Git.');console.log('hoa : '+a.code);console.log('huong : '+b.code);
+}else if(action==='Reset'){
+ if(!['hoa','huong'].includes(account))throw Error('Invalid account');const state=readState(file);if(state.origin!==origin)throw Error('Origin changed');
+ const a=newAccount();if(state.accounts[account].totp)a.record.totp=state.accounts[account].totp;state.accounts[account]=a.record;saveState(file,state);console.log('New one-time enrollment code for '+account+' : '+a.code);console.log('Previous credential revoked; other account unchanged.');
+}else if(action==='Totp'||action==='TotpReset'){
+ if(!['hoa','huong'].includes(account))throw Error('Invalid account');const state=readState(file);if(state.origin!==origin)throw Error('Origin changed');if(action==='Totp'&&state.accounts[account].totp){console.log('TOTP already configured for '+account+'; existing key retained.');process.exit(0);}if(action==='TotpReset'&&!state.accounts[account].totp)throw Error('TOTP not configured');const t=newTotp();state.accounts[account].totp=t.record;saveState(file,state);console.log('Account: '+account+'\nAuthenticator setup key (time based, SHA1, 6 digits, 30 seconds): '+t.secret+'\nSingle use recovery codes (store offline):\n'+t.codes.join('\n'));
+}else if(action==='Status'){
+ const state=readState(file);if(state.origin!==origin)throw Error('Origin changed');for(const [u,a] of Object.entries(state.accounts))console.log(u+': '+(a.credential?'ENROLLED':'PENDING')+'; TOTP: '+(a.totp?(a.totp.lastStep>=0?'TESTED':'CONFIGURED'):'NOT CONFIGURED'));
+}else throw Error('Unknown action');

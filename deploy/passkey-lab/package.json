@@ -1,0 +1,1 @@
+{"name":"proani-passkey-lab","version":"1.0.0","private":true,"type":"module","engines":{"node":">=22"},"dependencies":{"@simplewebauthn/server":"14.1.0"}}

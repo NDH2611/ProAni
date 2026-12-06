@@ -1,0 +1,7 @@
+const status=document.querySelector('#status');
+const buttons=[...document.querySelectorAll('button')];
+const post=(path,data={})=>fetch(path,{method:'POST',headers:{'content-type':'application/json','x-proani-lab':'1'},body:JSON.stringify(data),cache:'no-store'});
+async function json(path,data){const r=await post(path,data);if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
+async function run(fn){buttons.forEach(b=>b.disabled=true);try{if(!PublicKeyCredential.parseCreationOptionsFromJSON||!PublicKeyCredential.parseRequestOptionsFromJSON)throw Error('Update browser; WebAuthn JSON API missing');await fn();}catch(e){status.textContent+='\nFAIL: '+e.message;}finally{buttons.forEach(b=>b.disabled=false);}}
+buttons[0].onclick=()=>run(async()=>{const opts=await json('/register/options');const cred=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(opts)});await json('/register/verify',cred.toJSON());status.textContent='PASS registration (fixture only)';});
+buttons[1].onclick=()=>run(async()=>{const opts=await json('/auth/options');const cred=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(opts)});const data=cred.toJSON();await json('/auth/verify',data);status.textContent+='\nPASS authentication';const replay=await post('/auth/verify',data);if(replay.status!==400)throw Error('Replay not rejected');status.textContent+='\nPASS replay rejected';});
