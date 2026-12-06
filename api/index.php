@@ -3,6 +3,8 @@ declare(strict_types=1);
 require_once __DIR__ . '/core/response.php';
 require_once __DIR__ . '/core/error-handler.php';
 registerErrorHandling();
+require_once __DIR__ . '/core/security-log.php';
+securityLogRegister();
 require_once __DIR__ . '/core/security.php';
 apiSecurityHeaders();
 require_once __DIR__ . '/core/request.php';
