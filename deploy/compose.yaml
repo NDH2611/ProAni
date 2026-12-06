@@ -1,0 +1,49 @@
+# Stage 7.1: local-only staging. Do not expose directly to the Internet.
+services:
+  db:
+    image: mariadb:10.11
+    environment:
+      MARIADB_DATABASE: proani
+      MARIADB_USER: proani_app
+      MARIADB_PASSWORD_FILE: /run/secrets/db_password
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+    secrets: [db_password, db_root_password]
+    volumes:
+      - db_data:/var/lib/mysql
+      - ../database/002_auth.sql:/docker-entrypoint-initdb.d/002.sql:ro
+      - ../database/003_books.sql:/docker-entrypoint-initdb.d/003.sql:ro
+      - ../database/004_page_revisions.sql:/docker-entrypoint-initdb.d/004.sql:ro
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: "no"
+    mem_limit: 512m
+    cpus: 0.75
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    depends_on:
+      db: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:18080:80"
+    volumes:
+      - ${PROANI_PRIVATE_DIR:?Set private directory}:/srv/xampp/proani-private
+      - ${PROANI_CONFIG_DIR:?Set config directory}/database.local.php:/srv/xampp/htdocs/ProAni/api/config/database.local.php:ro
+      - ${PROANI_CONFIG_DIR:?Set config directory}/auth-date.local.php:/srv/xampp/htdocs/ProAni/api/config/auth-date.local.php:ro
+    restart: "no"
+    mem_limit: 768m
+    cpus: 1.0
+    logging:
+      options: {max-size: "5m", max-file: "2"}
+secrets:
+  db_password:
+    file: ${PROANI_CONFIG_DIR:?Set config directory}/db-password.txt
+  db_root_password:
+    file: ${PROANI_CONFIG_DIR:?Set config directory}/db-root-password.txt
+volumes:
+  db_data:
