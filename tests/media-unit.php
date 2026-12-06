@@ -1,0 +1,10 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'){http_response_code(403);exit;}
+require __DIR__.'/../api/core/media.php';
+$results=[];function check(string $name,bool $ok):void{global $results;$results[$name]=$ok;}
+$key=random_bytes(32);$bytes=random_bytes(MEDIA_CHUNK+17);$in=fopen('php://memory','w+b');$enc=fopen('php://memory','w+b');$out=fopen('php://memory','w+b');fwrite($in,$bytes);rewind($in);mediaEncrypt($in,$enc,$key,strlen($bytes));rewind($enc);$cipher=stream_get_contents($enc);rewind($enc);mediaDecrypt($enc,$out,$key,strlen($bytes));rewind($out);check('Original bytes preserved',hash('sha256',stream_get_contents($out))===hash('sha256',$bytes));check('Ciphertext not plaintext',!str_contains($cipher,substr($bytes,0,100)));check('Bounded chunk overhead',strlen($cipher)<=mediaCost(strlen($bytes)));
+foreach(['tampered','wrong key','truncated'] as $mode){$f=fopen('php://memory','w+b');$v=$cipher;if($mode==='tampered')$v[30]=chr(ord($v[30])^1);if($mode==='truncated')$v=substr($v,0,-1);fwrite($f,$v);rewind($f);$failed=false;try{mediaDecrypt($f,null,$mode==='wrong key'?random_bytes(32):$key,strlen($bytes));}catch(Throwable){$failed=true;}check('Reject '.$mode,$failed);fclose($f);}
+$id=hash('sha256',$bytes);check('Valid media reference',mediaRef('api/v1/media/file?id='.$id)===$id);check('Reject remote URL',mediaRef('https://example.com/'.$id)===null);check('Reject traversal',mediaRef('api/v1/media/file?id=../secret')===null);check('Reject SVG',!in_array('image/svg+xml',mediaTypes(),true));
+$d=sys_get_temp_dir().'/proani-test-'.bin2hex(random_bytes(8));mkdir($d);try{file_put_contents($d.'/test',str_repeat('x',100));$c=['dir'=>$d,'quota'=>100];check('Quota usage',mediaUsage($c)===100);check('Full quota blocks',!mediaFits($c,1));check('Encryption overhead counted',mediaCost(100)>100);}finally{unlink($d.'/test');rmdir($d);}
+foreach($results as $n=>$ok)echo ($ok?'PASS':'FAIL')." $n\n";$n=count(array_filter($results));echo 'Media unit: '.$n.'/'.count($results).PHP_EOL;exit($n===count($results)?0:1);

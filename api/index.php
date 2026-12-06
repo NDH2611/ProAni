@@ -6,7 +6,22 @@ registerErrorHandling();
 require_once __DIR__ . '/core/request.php';
 require_once __DIR__ . '/core/router.php';
 require_once __DIR__ . '/routes/health.php';
+require_once __DIR__ . '/routes/auth.php';
+require_once __DIR__ . '/routes/books.php';
+require_once __DIR__ . '/routes/media.php';
 $router = new Router();
+$router->get('/v1/media/quota','mediaQuotaHandler');
+$router->post('/v1/media/upload','mediaUploadHandler');
+$router->get('/v1/media/file','mediaFileHandler');
+foreach (['art','diary','album','voice'] as $bookId) {
+    $router->get('/v1/books/'.$bookId, static fn()=>bookGet($bookId));
+    $router->post('/v1/books/'.$bookId, static fn()=>bookSave($bookId));
+}
+$router->get('/v1/auth/csrf', 'csrfHandler');
+$router->post('/v1/auth/date', 'dateHandler');
+$router->post('/v1/auth/login', 'loginHandler');
+$router->get('/v1/auth/me', 'meHandler');
+$router->post('/v1/auth/logout', 'logoutHandler');
 $router->get('/v1/health', 'healthHandler');
 $router->get('/v1/health/database', 'databaseHealthHandler');
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);

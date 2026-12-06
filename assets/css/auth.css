@@ -1,0 +1,15 @@
+#login #authAccount[hidden],#login #authBack[hidden],#login #authPinWarning[hidden],#login #authStatus[hidden]{display:none!important}
+#login #loginPanel[data-auth-step=pin]{padding:clamp(5px,1.4vmin,15px);width:min(440px,90%);max-height:98%;overflow:auto;font-family:"Times New Roman",serif}
+#login #loginPanel[data-auth-step=pin] h1{font-size:clamp(16px,3vmin,27px);padding:3px;margin:0;line-height:1.15}
+#login #loginPanel[data-auth-step=pin] #unlock{gap:clamp(3px,.8vmin,8px);margin:4px 0 0}
+#login #authAccount{display:grid;gap:3px;text-align:left;color:#78465d;font-size:clamp(12px,2vmin,18px)}
+#login #authUser{width:100%;font:inherit;color:inherit;background:#fffafc;border:1px solid #c99aaf;border-radius:8px;padding:4px 8px;min-width:0}
+#login .auth-pin-label{display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+#login #authPinWarning{display:inline-flex;align-items:center;gap:3px;color:#b91d32;font-size:clamp(10px,1.7vmin,15px)}
+#login #authPinWarning svg{width:1.15em;height:1.15em;flex:none}
+#login #loginPanel.pin-invalid #date{border-color:#d72e42;box-shadow:0 0 0 1px #d72e42}
+#login #loginPanel[data-auth-step=pin] #date{font-size:clamp(15px,3vmin,25px);padding-block:4px;min-height:0}
+#login #authBack{background:transparent;color:#78465d;box-shadow:none;font-size:clamp(11px,1.7vmin,15px);padding:1px}
+#login #authStatus{font-size:clamp(11px,1.7vmin,15px);color:#b91d32;margin:0;line-height:1.2}
+
+#login #authSubmit[aria-busy=true]{cursor:progress;opacity:.78;transform:none}

@@ -1,0 +1,18 @@
+<?php
+declare(strict_types=1);
+if(PHP_SAPI!=='cli'){http_response_code(403);exit;}
+require __DIR__.'/../api/routes/books.php';
+$results=[];
+function check(string $n,bool $ok):void{global $results;$results[$n]=$ok;}
+$diary=[['left'=>'Tiếng Việt ♥','right'=>'']];
+$art=[['date'=>'','title'=>'','message'=>'','original'=>'data:image/png;base64,AA==']];
+$album=[['left'=>['date'=>'','title'=>'','description'=>''],'right'=>['date'=>'','title'=>'','description'=>'']]];
+$voice=[['title'=>'','author'=>'','date'=>'','note'=>'','audio'=>'data:audio/webm;codecs=opus;base64,AA==']];
+check('Diary accepted',bookRowsValid('diary',$diary));check('Art accepted',bookRowsValid('art',$art));check('Album accepted',bookRowsValid('album',$album));check('Voice accepted',bookRowsValid('voice',$voice));
+$bad=$art;$bad[0]['original']='data:image/svg+xml;base64,AA==';check('SVG rejected',!bookRowsValid('art',$bad));
+$bad=$art;$bad[0]['original']='https://example.test/track';check('Remote image rejected',!bookRowsValid('art',$bad));
+$bad=$voice;$bad[0]['audio']='data:audio/webm;base64,%%%';check('Invalid base64 rejected',!bookRowsValid('voice',$bad));
+check('Empty book rejected',!bookRowsValid('diary',[]));check('Too many pages rejected',!bookRowsValid('diary',array_fill(0,201,$diary[0])));check('Wrong types rejected',!bookRowsValid('diary',[['left'=>1,'right'=>'']]));check('Unexpected field rejected',!bookRowsValid('diary',[['left'=>'','right'=>'','admin'=>true]]));
+$bad=$diary;$bad[0]['left']=str_repeat('a',100001);check('Overlong field rejected',!bookRowsValid('diary',$bad));
+foreach($results as $name=>$ok)echo ($ok?'PASS':'FAIL')." $name\n";
+$n=count(array_filter($results));echo "Validation passed: $n/".count($results)."\n";exit($n===count($results)?0:1);

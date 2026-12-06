@@ -1,0 +1,10 @@
+# Only public decorative UI assets, never user uploads or private data.
+Options -Indexes
+<IfModule mod_headers.c>
+    <FilesMatch "(?i)\.(png|webp|gif|jpg|jpeg|svg)$">
+        Header set Cache-Control "public, max-age=86400, must-revalidate"
+    </FilesMatch>
+</IfModule>
+<IfModule mod_mime.c>
+    AddType image/webp .webp
+</IfModule>

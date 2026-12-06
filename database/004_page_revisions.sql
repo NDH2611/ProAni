@@ -1,0 +1,1 @@
+ALTER TABLE shared_books ADD COLUMN IF NOT EXISTS page_versions MEDIUMTEXT NULL;

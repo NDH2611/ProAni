@@ -1,0 +1,42 @@
+<?php
+declare(strict_types=1);
+// Local encrypted store. No paid cloud API is enabled by this adapter.
+const MEDIA_CHUNK=1048576;
+function mediaConfig(): array {
+    $root=dirname(__DIR__,2);
+    $path=dirname($root,2).'/proani-private/media-config.json';
+    if(!is_file($path)||!is_readable($path))throw new RuntimeException('MEDIA_CONFIG_UNREADABLE');
+    try{$c=json_decode((string)file_get_contents($path),true,8,JSON_THROW_ON_ERROR);}catch(Throwable){throw new RuntimeException('MEDIA_CONFIG_INVALID');}
+    if(!is_array($c)||!is_string($c['key']??null)||!is_string($c['directory']??null))throw new RuntimeException('MEDIA_CONFIG_INVALID');
+    $key=base64_decode($c['key'],true);$dir=realpath($c['directory']);
+    if($key===false||strlen($key)!==32)throw new RuntimeException('MEDIA_KEY_INVALID');
+    if(!$dir||!is_dir($dir)||!is_readable($dir)||!is_writable($dir))throw new RuntimeException('MEDIA_DIRECTORY_UNAVAILABLE');
+    if(!is_int($c['quota']??null)||$c['quota']<1)throw new RuntimeException('MEDIA_QUOTA_INVALID');
+    if(!function_exists('sodium_crypto_secretstream_xchacha20poly1305_init_push'))throw new RuntimeException('MEDIA_SODIUM_MISSING');
+    $doc=realpath((string)($_SERVER['DOCUMENT_ROOT']??''))?:realpath(dirname($root));
+    $norm=static fn($p)=>rtrim(strtolower(str_replace('\\','/',$p)),'/');
+    if($doc&&($norm($dir)===$norm($doc)||str_starts_with($norm($dir),$norm($doc).'/')))throw new RuntimeException('MEDIA_INSIDE_WEBROOT');
+    return ['dir'=>$dir,'key'=>$key,'quota'=>$c['quota']];
+}
+function mediaTypes(): array{return ['image/png','image/jpeg','image/webp','audio/webm','audio/ogg','audio/wav','audio/mpeg','audio/mp4','audio/aac','audio/flac'];}
+function mediaRef(string $v): ?string {return preg_match('~^api/v1/media/file\?id=([a-f0-9]{64})$~D',$v,$m)?$m[1]:null;}
+function mediaMeta(array $c,string $id): ?array {
+    if(!preg_match('/^[a-f0-9]{64}$/D',$id))return null;
+    $p=$c['dir'].'/'.$id.'.json'; if(!is_file($p)||!is_file($c['dir'].'/'.$id.'.bin'))return null;
+    $m=json_decode((string)file_get_contents($p),true);return is_array($m)?$m:null;
+}
+function mediaUsage(array $c): int { $n=0;foreach(new DirectoryIterator($c['dir']) as $f)if($f->isFile()&&!$f->isDot())$n+=$f->getSize();return $n; }
+function mediaCost(int $n): int {return $n+24+21*(int)ceil($n/MEDIA_CHUNK)+2048;}
+function mediaFits(array $c,int $n): bool { $cost=mediaCost($n);$free=disk_free_space($c['dir']);return $free!==false&&$cost<=max(0,$c['quota']-mediaUsage($c))&&$cost<=max(0,$free-1073741824); }
+function mediaLock(array $c){$f=fopen($c['dir'].'/.lock','c+b');if(!$f||!flock($f,LOCK_EX))throw new RuntimeException('Storage lock failed');return $f;}
+function mediaWrite($out,string $v): void {if(fwrite($out,$v)!==strlen($v))throw new RuntimeException('Storage write failed');}
+function mediaRead($in,int $n): string { $s='';while(strlen($s)<$n&&!feof($in)){ $b=fread($in,$n-strlen($s));if($b===false||$b==='')break;$s.=$b;}if(strlen($s)!==$n)throw new RuntimeException('Truncated media');return $s; }
+function mediaEncrypt($in,$out,string $key,int $size): void {
+    [$state,$header]=sodium_crypto_secretstream_xchacha20poly1305_init_push($key);mediaWrite($out,$header);$left=$size;
+    while($left>0){$plain=mediaRead($in,min(MEDIA_CHUNK,$left));$left-=strlen($plain);$enc=sodium_crypto_secretstream_xchacha20poly1305_push($state,$plain,'',$left===0?SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL:0);mediaWrite($out,pack('N',strlen($enc)).$enc);}
+}
+function mediaDecrypt($in,$out,string $key,int $size): void {
+    $state=sodium_crypto_secretstream_xchacha20poly1305_init_pull(mediaRead($in,24),$key);$left=$size;
+    while($left>0){$len=unpack('N',mediaRead($in,4))[1];$expected=min(MEDIA_CHUNK,$left);if($len!==$expected+17)throw new RuntimeException('Invalid chunk');$r=sodium_crypto_secretstream_xchacha20poly1305_pull($state,mediaRead($in,$len));if($r===false)throw new RuntimeException('Media authentication failed');[$plain,$tag]=$r;$left-=strlen($plain);if($tag!==($left===0?SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL:0))throw new RuntimeException('Invalid final tag');if($out!==null)mediaWrite($out,$plain);}
+    if(fread($in,1)!=='')throw new RuntimeException('Trailing media data');
+}

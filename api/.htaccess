@@ -3,3 +3,10 @@ RewriteEngine On
 RewriteRule ^(?:core|routes|config)(?:/|$) - [F,L,NC]
 RewriteRule ^index\.php$ - [L]
 RewriteRule ^ index.php [L,QSA]
+# XAMPP mod_php only; no paid provider is connected.
+<IfModule php_module>
+    php_value upload_max_filesize 100M
+    php_value post_max_size 110M
+    php_value max_input_time 180
+    php_value max_execution_time 180
+</IfModule>

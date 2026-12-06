@@ -32,3 +32,11 @@ build/
 vendor/
 api/config/database.local.php
 storage/
+
+api/config/*.tmp
+
+api/config/auth-date.local.php
+
+# Machine-specific authentication performance settings
+api/config/auth-engine.local.php
+api/config/auth-engine.local.php.tmp

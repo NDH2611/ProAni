@@ -8,10 +8,10 @@ async function animateBookCover(direction, title) {
  const stage=document.createElement('div');
  stage.className='cover-transition';stage.setAttribute('aria-hidden','true');
  Object.assign(stage.style,{left:`${rect.left}px`,top:`${rect.top}px`,width:`${rect.width}px`,height:`${rect.height}px`});
- stage.innerHTML='<div class="cover-volume"><div class="cover-paper cover-paper-left"></div><div class="cover-paper cover-paper-right"></div><div class="cover-hinged"><div class="cover-front"><div class="cover-ornament"><span class="cover-kicker">ProAni</span><img src="assets/media/ui/owl-sticker-cut.png" alt=""><strong class="cover-title"></strong><span class="cover-footer">Những kỷ niệm của chúng ta</span></div></div><div class="cover-inside"></div></div></div>';
+ stage.innerHTML='<div class="cover-volume"><div class="cover-paper cover-paper-left"></div><div class="cover-paper cover-paper-right"></div><div class="cover-hinged"><div class="cover-front"><div class="cover-ornament"><span class="cover-kicker">ProAni</span><img src="assets/media/ui/owl-sticker-cut-opt.webp" alt=""><strong class="cover-title"></strong><span class="cover-footer">Những kỷ niệm của chúng ta</span></div></div><div class="cover-inside"></div></div></div>';
  stage.querySelector('.cover-title').textContent=title;
  document.body.append(stage);section.classList.add('cover-in-progress');section.inert=true;
- const duration=1100,reverse=direction==='close';
+ const duration=1050,reverse=direction==='close';
  const opts={duration,fill:'both',direction:reverse?'reverse':'normal',easing:'linear'};
  const animations=[];
  const play=(selector,frames)=>animations.push(stage.querySelector(selector).animate(frames,opts));
