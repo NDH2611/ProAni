@@ -40,5 +40,5 @@ function mediaFileHandler(): never {
     requireUser();session_write_close();$c=mediaConfigForHttp();$id=$_GET['id']??'';if(!is_string($id))errorResponse('Not found',404);$m=mediaMeta($c,$id);if(!$m)errorResponse('Not found',404);
     // Authenticate the complete object before emitting any bytes. Verify first, then stream; no plaintext download temp file.
     $in=fopen($c['dir'].'/'.$id.'.bin','rb');
-    try{mediaDecrypt($in,null,$c['key'],(int)$m['size']);rewind($in);if(ob_get_level())ob_end_clean();header('Content-Type: '.$m['mime']);header('Content-Length: '.$m['size']);header('Cache-Control: private, no-store');header('X-Content-Type-Options: nosniff');header('Accept-Ranges: none');mediaDecrypt($in,fopen('php://output','wb'),$c['key'],(int)$m['size']);}finally{fclose($in);}exit;
+    try{mediaDecrypt($in,null,$c['key'],(int)$m['size'],$id);rewind($in);if(ob_get_level())ob_end_clean();header('Content-Type: '.$m['mime']);header('Content-Length: '.$m['size']);header('Cache-Control: private, no-store');header('X-Content-Type-Options: nosniff');header('Accept-Ranges: none');mediaDecrypt($in,fopen('php://output','wb'),$c['key'],(int)$m['size']);}finally{fclose($in);}exit;
 }

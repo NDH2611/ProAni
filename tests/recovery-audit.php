@@ -2,6 +2,7 @@
 declare(strict_types=1);
 if(PHP_SAPI!=='cli'){http_response_code(403);exit(1);}
 require __DIR__.'/backup-tool.php';
+require_once __DIR__.'/../api/core/book-crypto.php';
 // Read-only recovery rehearsal: never imports SQL or changes active media.
 function recoveryEntry(string $dir,array $entry,string $key,$out): void {
     $in=fopen($dir.'/'.$entry['id'].'.enc','rb');
@@ -9,7 +10,7 @@ function recoveryEntry(string $dir,array $entry,string $key,$out): void {
     try{mediaDecrypt($in,$out,$key,$entry['size']);rewind($out);}finally{fclose($in);}
 }
 function recoveryJson(string $dir,array $entry,string $key): array {
-    if($entry['size']>32*1024*1024)throw new RuntimeException('JSON entry exceeds audit bound');
+    if($entry['size']>64*1024*1024)throw new RuntimeException('JSON entry exceeds audit bound');
     $out=fopen('php://memory','w+b');
     try{recoveryEntry($dir,$entry,$key,$out);$value=json_decode(stream_get_contents($out),true,64,JSON_THROW_ON_ERROR);if(!is_array($value))throw new RuntimeException('Invalid JSON');return $value;}finally{fclose($out);}
 }
@@ -32,7 +33,7 @@ try {
     foreach($users as $u){$name=$u['username']??'';$id=(int)($u['id']??0);$hash=$u['password_hash']??'';if(!in_array($name,['hoa','huong'],true)||isset($names[$name])||$id<1||isset($ids[$id])||!is_string($hash)||password_get_info($hash)['algo']===null)throw new RuntimeException('Invalid account metadata');$names[$name]=true;$ids[$id]=true;}
     echo "PASS account metadata (2 users)\n";
     $books=$db['shared_books']??null;if(!is_array($books)||count($books)!==4)throw new RuntimeException('Invalid books');$seen=[];$refs=[];$pages=0;
-    foreach($books as $b){$id=$b['book_id']??'';if(!in_array($id,['art','diary','album','voice'],true)||isset($seen[$id])||(int)($b['revision']??-1)<0)throw new RuntimeException('Invalid book metadata');$seen[$id]=true;if(isset($b['updated_by'])&&!isset($ids[(int)$b['updated_by']]))throw new RuntimeException('Invalid book author');if($b['content']!==null){$rows=json_decode($b['content'],true,32,JSON_THROW_ON_ERROR);if(!is_array($rows)||!array_is_list($rows)||!count($rows))throw new RuntimeException('Invalid pages');$pages+=count($rows);recoveryRefs($rows,$refs);if(isset($b['page_versions'])){$versions=json_decode($b['page_versions'],true,16,JSON_THROW_ON_ERROR);if(!is_array($versions)||count($versions)!==count($rows))throw new RuntimeException('Invalid revisions');$pageIds=[];foreach($versions as $v){if(!preg_match('/^[a-f0-9]{32}$/D',$v['id']??'')||isset($pageIds[$v['id']])||!is_int($v['version']??null)||$v['version']<1)throw new RuntimeException('Invalid page revision');$pageIds[$v['id']]=true;}}}}
+    foreach($books as $b){$id=$b['book_id']??'';if(!in_array($id,['art','diary','album','voice'],true)||isset($seen[$id])||(int)($b['revision']??-1)<0)throw new RuntimeException('Invalid book metadata');$seen[$id]=true;if(isset($b['updated_by'])&&!isset($ids[(int)$b['updated_by']]))throw new RuntimeException('Invalid book author');if($b['content']!==null){$rows=json_decode(bookOpen($id,$b['content'],$mediaKey),true,32,JSON_THROW_ON_ERROR);if(!is_array($rows)||!array_is_list($rows)||!count($rows))throw new RuntimeException('Invalid pages');$pages+=count($rows);recoveryRefs($rows,$refs);if(isset($b['page_versions'])){$versions=json_decode($b['page_versions'],true,16,JSON_THROW_ON_ERROR);if(!is_array($versions)||count($versions)!==count($rows))throw new RuntimeException('Invalid revisions');$pageIds=[];foreach($versions as $v){if(!preg_match('/^[a-f0-9]{32}$/D',$v['id']??'')||isset($pageIds[$v['id']])||!is_int($v['version']??null)||$v['version']<1)throw new RuntimeException('Invalid page revision');$pageIds[$v['id']]=true;}}}}
     echo "PASS book and revision metadata ($pages pages)\n";
     $files=0;foreach($m as $name=>$entry){if(!preg_match('~^media/([a-f0-9]{64})\\.bin$~D',$name,$match))continue;$id=$match[1];$metaName='media/'.$id.'.json';if(!isset($m[$metaName]))throw new RuntimeException('Missing media metadata');$meta=recoveryJson($dir,$m[$metaName],$key);if(!is_int($meta['size']??null)||$meta['size']<1||$meta['size']>104857600||!in_array($meta['mime']??'',mediaTypes(),true))throw new RuntimeException('Invalid media metadata');$out=tmpfile();if(!$out)throw new RuntimeException('Cannot create ciphertext scratch file');try{recoveryEntry($dir,$entry,$key,$out);if(!hash_equals($id,recoveryMediaHash($out,$mediaKey,$meta['size'])))throw new RuntimeException('Original file hash mismatch');}finally{fclose($out);}++$files;}
     foreach($refs as $id=>$unused)if(!isset($m['media/'.$id.'.bin'],$m['media/'.$id.'.json']))throw new RuntimeException('Referenced media missing');

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 if(PHP_SAPI!=='cli'){http_response_code(403);exit(1);}
 require __DIR__.'/backup-tool.php';
+require_once __DIR__.'/../api/core/book-crypto.php';
 // Restore into a fresh, randomly named disposable schema. Never select or write live proani.
 $admin=null;$scratch=null;$created=false;$ok=false;
 try {
@@ -9,7 +10,7 @@ try {
  if(strlen($pass)<16)throw new RuntimeException('Invalid backup passphrase length');
  $n=backupVerify($source,$pass);echo "PASS authenticated backup ($n entries)\n";
  [$key,$manifest]=backupManifest($source,$pass);$entry=$manifest['database.json'];
- if($entry['size']>32*1024*1024)throw new RuntimeException('Database entry exceeds drill memory bound');
+ if($entry['size']>64*1024*1024)throw new RuntimeException('Database entry exceeds drill memory bound');
  $in=fopen($source.'/'.$entry['id'].'.enc','rb');$out=fopen('php://memory','w+b');
  try{mediaDecrypt($in,$out,$key,$entry['size']);rewind($out);$data=json_decode(stream_get_contents($out),true,64,JSON_THROW_ON_ERROR);}finally{fclose($in);fclose($out);sodium_memzero($key);}
  $columns=['users'=>['id','username','password_hash','created_at'],'shared_books'=>['book_id','revision','content','updated_by','updated_at','page_versions']];
@@ -32,8 +33,8 @@ try {
  $normalize=static function(array $rows,array $cols):array{$result=[];foreach($rows as $row){$r=[];foreach($cols as $c)$r[$c]=$row[$c]===null?null:(string)$row[$c];$result[(string)$r[$cols[0]]]=$r;}ksort($result);return $result;};
  foreach($columns as $table=>$cols){$actual=$db->query('SELECT '.implode(',',$cols).' FROM '.$table)->fetchAll();if($normalize($actual,$cols)!==$normalize($data[$table],$cols))throw new RuntimeException('Restored data differs');}
  echo "PASS exact restored row comparison\n";
- $sample=json_encode([['left'=>'Tiếng Việt ♥','right'=>'Recovery fixture']],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);$versions=json_encode([['id'=>bin2hex(random_bytes(16)),'version'=>1]],JSON_THROW_ON_ERROR);
- $stmt=$db->prepare("UPDATE shared_books SET content=?,page_versions=?,revision=1 WHERE book_id='diary'");$stmt->execute([$sample,$versions]);$row=$db->query("SELECT content,page_versions FROM shared_books WHERE book_id='diary'")->fetch();if($row['content']!==$sample||$row['page_versions']!==$versions)throw new RuntimeException('Fixture mismatch');echo "PASS synthetic nonempty page roundtrip in scratch\n";$ok=true;
+ $fixtureKey=random_bytes(32);$sample=json_encode([['left'=>'Tiếng Việt ♥','right'=>'Recovery fixture']],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);$versions=json_encode([['id'=>bin2hex(random_bytes(16)),'version'=>1]],JSON_THROW_ON_ERROR);
+ $stmt=$db->prepare("UPDATE shared_books SET content=?,page_versions=?,revision=1 WHERE book_id='diary'");$sealed=bookSeal('diary',$sample,$fixtureKey);$stmt->execute([$sealed,$versions]);$row=$db->query("SELECT content,page_versions FROM shared_books WHERE book_id='diary'")->fetch();if(($row['content']!==$sealed||bookOpen('diary',$row['content'],$fixtureKey)!==$sample)||$row['page_versions']!==$versions)throw new RuntimeException('Fixture mismatch');echo "PASS synthetic nonempty page roundtrip in scratch\n";$ok=true;
 }catch(Throwable $e){fwrite(STDERR,"FAIL restore drill (".get_class($e)."). Check credentials, backup, schema and disk space. No secrets printed.\n");}
 finally{if(isset($db)){if($db->inTransaction())$db->rollBack();$db=null;}if($created){try{$admin->exec("DROP DATABASE `$scratch`");echo "PASS scratch database removed\n";}catch(Throwable){$ok=false;fwrite(STDERR,"FAIL cleanup; remove only scratch database $scratch manually.\n");}}}
 if($ok)echo "Restore DB drill: 7/7 PASS. Active database unchanged. Not a full media restore.\n";exit($ok?0:1);

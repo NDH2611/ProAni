@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/../core/auth.php';
 require_once __DIR__ . '/../core/media.php';
+require_once __DIR__ . '/../core/book-crypto.php';
 const BOOK_MAX_BYTES = 6291456;
 const BOOK_MAX_PAGES = 200;
 function bookMediaValid(mixed $value, bool $audio): bool {
@@ -42,7 +43,7 @@ function bookRowsValid(string $id,mixed $rows): bool {
 // Each existing UI page is a two-sided spread, with one stable ID.
 function pageIdValid(mixed $id): bool {return is_string($id)&&preg_match('/^[a-f0-9]{32}$/D',$id)===1;}
 function bookSnapshot(string $id,array $row): array {
-    $rows=$row['content']===null?null:json_decode($row['content'],true,16,JSON_THROW_ON_ERROR);
+    $rows=$row['content']===null?null:json_decode(bookOpen($id,$row['content']),true,16,JSON_THROW_ON_ERROR);
     $meta=$row['page_versions']===null?null:json_decode($row['page_versions'],true,16,JSON_THROW_ON_ERROR);
     if($rows!==null&&$meta===null){$meta=[];foreach($rows as $i=>$unused)$meta[]=['id'=>substr(hash('sha256',$id.':'.$row['revision'].':'.$i),0,32),'version'=>1];}
     if($rows!==null&&(!is_array($meta)||count($meta)!==count($rows)))throw new RuntimeException('Invalid page metadata');
@@ -121,7 +122,7 @@ function bookSave(string $id): never {
             if(strlen($json)>BOOK_MAX_BYTES){$pdo->rollBack();errorResponse('Book too large',413);}
             $meta=json_encode($merged['pages'],JSON_THROW_ON_ERROR);
             $update=$pdo->prepare('UPDATE shared_books SET content=?,page_versions=?,revision=revision+1,updated_by=?,updated_at=CURRENT_TIMESTAMP WHERE book_id=?');
-            $update->execute([$json,$meta,$uid,$id]);
+            $update->execute([bookSeal($id,$json),$meta,$uid,$id]);
             $snapshot['revision']++;
         }
         $snapshot['rows']=$merged['rows'];$snapshot['pages']=$merged['pages'];$snapshot['conflicts']=$merged['conflicts'];

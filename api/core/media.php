@@ -23,7 +23,11 @@ function mediaRef(string $v): ?string {return preg_match('~^api/v1/media/file\?i
 function mediaMeta(array $c,string $id): ?array {
     if(!preg_match('/^[a-f0-9]{64}$/D',$id))return null;
     $p=$c['dir'].'/'.$id.'.json'; if(!is_file($p)||!is_file($c['dir'].'/'.$id.'.bin'))return null;
-    $m=json_decode((string)file_get_contents($p),true);return is_array($m)?$m:null;
+    if(is_link($p)||is_link($c['dir'].'/'.$id.'.bin')||filesize($p)>4096)return null;
+    $m=json_decode((string)file_get_contents($p),true);return mediaMetadataValid($m)?$m:null;
+}
+function mediaMetadataValid(mixed $m): bool {
+    return is_array($m)&&is_string($m['mime']??null)&&in_array($m['mime'],mediaTypes(),true)&&is_int($m['size']??null)&&$m['size']>0&&$m['size']<=(str_starts_with($m['mime'],'image/')?52428800:104857600);
 }
 function mediaUsage(array $c): int { $n=0;foreach(new DirectoryIterator($c['dir']) as $f)if($f->isFile()&&!$f->isDot())$n+=$f->getSize();return $n; }
 function mediaCost(int $n): int {return $n+24+21*(int)ceil($n/MEDIA_CHUNK)+2048;}
@@ -35,8 +39,10 @@ function mediaEncrypt($in,$out,string $key,int $size): void {
     [$state,$header]=sodium_crypto_secretstream_xchacha20poly1305_init_push($key);mediaWrite($out,$header);$left=$size;
     while($left>0){$plain=mediaRead($in,min(MEDIA_CHUNK,$left));$left-=strlen($plain);$enc=sodium_crypto_secretstream_xchacha20poly1305_push($state,$plain,'',$left===0?SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL:0);mediaWrite($out,pack('N',strlen($enc)).$enc);}
 }
-function mediaDecrypt($in,$out,string $key,int $size): void {
+function mediaDecrypt($in,$out,string $key,int $size,?string $expectedHash=null): void {
+    $hash=$expectedHash===null?null:hash_init('sha256');
     $state=sodium_crypto_secretstream_xchacha20poly1305_init_pull(mediaRead($in,24),$key);$left=$size;
-    while($left>0){$len=unpack('N',mediaRead($in,4))[1];$expected=min(MEDIA_CHUNK,$left);if($len!==$expected+17)throw new RuntimeException('Invalid chunk');$r=sodium_crypto_secretstream_xchacha20poly1305_pull($state,mediaRead($in,$len));if($r===false)throw new RuntimeException('Media authentication failed');[$plain,$tag]=$r;$left-=strlen($plain);if($tag!==($left===0?SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL:0))throw new RuntimeException('Invalid final tag');if($out!==null)mediaWrite($out,$plain);}
+    while($left>0){$len=unpack('N',mediaRead($in,4))[1];$expected=min(MEDIA_CHUNK,$left);if($len!==$expected+17)throw new RuntimeException('Invalid chunk');$r=sodium_crypto_secretstream_xchacha20poly1305_pull($state,mediaRead($in,$len));if($r===false)throw new RuntimeException('Media authentication failed');[$plain,$tag]=$r;$left-=strlen($plain);if($tag!==($left===0?SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL:0))throw new RuntimeException('Invalid final tag');if($hash!==null)hash_update($hash,$plain);if($out!==null)mediaWrite($out,$plain);}
     if(fread($in,1)!=='')throw new RuntimeException('Trailing media data');
+    if($hash!==null&&!hash_equals($expectedHash,hash_final($hash)))throw new RuntimeException('Media identity mismatch');
 }
