@@ -64,11 +64,11 @@ function untilAnimation(element, name, timeout) {
 }
 
 function playFrames(duration, draw) {
-  return new Promise(resolve => {
+  return new Promise((resolve, reject) => {
     const start = performance.now();
     function frame(stamp) {
       const progress = Math.min(1, (stamp - start) / duration);
-      draw(progress);
+      try { draw(progress); } catch (error) { reject(error); return; }
       if (progress < 1) requestAnimationFrame(frame);
       else resolve();
     }
@@ -182,70 +182,229 @@ async function dissolveWard(scene, dust) {
   for (const element of targets) element.style.visibility = 'hidden';
 }
 
-async function guideKey(scene, dust) {
-  const key = scene.querySelector('.key');
-  const lock = scene.querySelector('.lock');
-  const inserted = untilAnimation(key, 'insertKey', 1410);
-  scene.classList.add('keying');
+const chainCanvas = document.querySelector('.lock-chains');
+const chainContext = chainCanvas.getContext('2d');
+const lockPlate = document.querySelector('.lock');
+const keyArtwork = document.getElementById('key-artwork');
+let chainLinks = [];
+let chainsReleased = false;
 
-  if (dust) {
-    const {context, canvas, width, height, glow, bright} = dust;
-    const sparks = [];
-    context.shadowColor = glow;
-    context.shadowBlur = 9;
-    await playFrames(1240, progress => {
-      const region = canvas.getBoundingClientRect();
-      const moving = key.getBoundingClientRect();
-      const plate = lock.getBoundingClientRect();
-      const lockX = plate.left - region.left + plate.width * .5;
-      const lockY = plate.top - region.top + plate.height * .545;
-      const x = Math.min(lockX - 5, moving.left - region.left);
-      const y = moving.top - region.top + moving.height * .5;
-      if (progress > .10 && progress < .85) sparks.push({x, y, time: progress});
-      while (sparks.length && sparks[0].time + .27 < progress) sparks.shift();
-      context.clearRect(0, 0, width, height);
-      context.lineCap = 'round';
-      for (let i = 1; i < sparks.length; i++) {
-        const prior = sparks[i - 1], spark = sparks[i];
-        context.globalAlpha = Math.max(0, 1 - (progress - spark.time) / .27) * .7;
-        context.strokeStyle = i % 3 === 0 ? bright : glow;
-        context.lineWidth = 1 + i / sparks.length * 3;
-        context.beginPath();
-        context.moveTo(prior.x, prior.y);
-        context.lineTo(spark.x, spark.y);
-        context.stroke();
+function configureChains() {
+  if (!chainContext || chainsReleased) return;
+  const frame = chainCanvas.getBoundingClientRect();
+  const plate = lockPlate.getBoundingClientRect();
+  if (!frame.width || !frame.height) return;
+  const ratio = Math.min(devicePixelRatio, 1.5);
+  chainCanvas.width = Math.ceil(frame.width * ratio);
+  chainCanvas.height = Math.ceil(frame.height * ratio);
+  chainContext.setTransform(ratio, 0, 0, ratio, 0, 0);
+  const center = frame.width / 2;
+  const lockY = plate.top - frame.top + plate.height * .49;
+  const size = Math.min(25, Math.max(13, frame.width * .051));
+  chainLinks = [];
+  for (const side of [-1, 1]) {
+    for (const row of [-1, 1]) {
+      const anchor = {x: center + side * (center - size * .72), y: lockY + row * plate.height * .53};
+      const end = {x: center + side * plate.width * (row < 0 ? .34 : .19), y: lockY + row * plate.height * .19};
+      const count = Math.max(1, Math.round(Math.hypot(end.x - anchor.x, end.y - anchor.y) / (size * .66)));
+      chainLinks.push({x: anchor.x, y: anchor.y, size, anchor: true});
+      for (let i = 0; i <= count; i++) {
+        const t = i / count;
+        const sag = plate.height * .19;
+        chainLinks.push({
+          x: anchor.x + (end.x - anchor.x) * t,
+          y: anchor.y + (end.y - anchor.y) * t + sag * t * (1 - t),
+          angle: Math.atan2(end.y - anchor.y + sag * (1 - 2 * t), end.x - anchor.x),
+          size, side, row, t, edge: i % 2 !== 0
+        });
       }
-      for (let i = 0; i < sparks.length; i += 2) {
-        const spark = sparks[i], age = progress - spark.time;
-        context.globalAlpha = Math.max(0, 1 - age / .27);
-        context.fillStyle = bright;
-        context.fillRect(spark.x - age * 24, spark.y + Math.sin(i * 1.7) * age * 48, 2, 2);
-      }
-      const burst = Math.max(0, 1 - Math.abs(progress - .78) / .21);
-      if (burst > 0) {
-        context.globalAlpha = burst * .85;
-        context.fillStyle = bright;
-        for (let i = 0; i < 12; i++) {
-          const angle = i * Math.PI / 6 - progress * 3.4;
-          const radius = 8 + (progress - .57) * (50 + (i % 3) * 20);
-          context.fillRect(lockX + Math.cos(angle) * radius, lockY + Math.sin(angle) * radius, 2, 2);
-        }
-      }
-    });
-    context.globalAlpha = 1;
-    context.clearRect(0, 0, width, height);
+    }
   }
-  await inserted;
+  drawChains();
+}
+
+function drawChains(progress = 0) {
+  const ctx = chainContext;
+  if (!ctx) return;
+  ctx.clearRect(0, 0, chainCanvas.clientWidth, chainCanvas.clientHeight);
+  for (const link of chainLinks) {
+    const {x, y, size, side, row, t, edge} = link;
+    const age = Math.max(0, (progress - (1 - (t || 0)) * .27) / .73);
+    ctx.save();
+    ctx.translate(x, y);
+    if (link.anchor) {
+      if (progress > .68) ctx.globalAlpha = (1 - progress) / .32;
+      const bolt = ctx.createRadialGradient(-2, -3, 1, 0, 0, size * .44);
+      bolt.addColorStop(0, '#fff0b7');
+      bolt.addColorStop(.42, '#bd873e');
+      bolt.addColorStop(.8, '#63401f');
+      bolt.addColorStop(1, '#ffe2a2');
+      ctx.fillStyle = bolt;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, size * .34, size * .45, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (age < 1) {
+      ctx.translate(side * age * (22 + t * 27), row * age * 17 + age ** 2 * 44);
+      ctx.rotate(link.angle + side * age * 1.3);
+      ctx.globalAlpha = (1 - age) ** .8;
+      const h = size * (edge ? .24 : .47);
+      const metal = ctx.createLinearGradient(0, -h / 2 - 2, 0, h / 2 + 2);
+      metal.addColorStop(0, '#673710');
+      metal.addColorStop(.19, '#f4b650');
+      metal.addColorStop(.36, '#fff1bc');
+      metal.addColorStop(.50, '#a9601f');
+      metal.addColorStop(.77, '#efac4d');
+      metal.addColorStop(1, '#6b3913');
+      ctx.beginPath();
+      ctx.roundRect(-size / 2, -h / 2, size, h, h / 2);
+      ctx.lineWidth = size * .205;
+      ctx.strokeStyle = '#301a12';
+      ctx.shadowColor = '#080401';
+      ctx.shadowBlur = 4;
+      ctx.shadowOffsetY = 2;
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.shadowOffsetY = 0;
+      ctx.lineWidth = size * .145;
+      ctx.strokeStyle = metal;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+new ResizeObserver(configureChains).observe(chainCanvas);
+configureChains();
+
+function drawKeyPortal(ctx, x, y, radius, progress) {
+  const life = Math.min(1, progress / .23, (1 - progress) / .24);
+  if (life <= 0) return;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(life, life);
+  const halo = ctx.createRadialGradient(0, 0, radius * .35, 0, 0, radius * 1.52);
+  halo.addColorStop(0, '#100920');
+  halo.addColorStop(.47, '#221145');
+  halo.addColorStop(.64, '#9d7be7');
+  halo.addColorStop(.70, '#fff1cc');
+  halo.addColorStop(.77, '#b77ae286');
+  halo.addColorStop(1, '#6f41b500');
+  ctx.fillStyle = halo;
+  ctx.fillRect(-radius * 1.52, -radius * 1.52, radius * 3.04, radius * 3.04);
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#ffdcad';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    const angle = i * Math.PI * 2 / 3 - progress * 8;
+    ctx.arc(0, 0, radius + i * 2, angle, angle + .68);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+async function guideKey(scene, dust) {
+  if (!dust) {
+    chainsReleased = true;
+    chainCanvas.hidden = true;
+    return;
+  }
+  const {context: ctx, canvas, width, height} = dust;
+  const region = canvas.getBoundingClientRect();
+  const plate = lockPlate.getBoundingClientRect();
+  const door = scene.querySelector('.portal').getBoundingClientRect();
+  const slot = {x: plate.left - region.left + plate.width * .50, y: plate.top - region.top + plate.height * .53};
+  const radius = Math.min(44, Math.max(25, width * .061));
+  const source = {x: Math.max(22, Math.min(radius * 1.32, door.left - region.left - 66)), y: Math.min(height - 50, slot.y + Math.min(width * .17, 120))};
+  const size = Math.min(114, Math.max(69, width * .23));
+  const mix = (start, end, value) => start + (end - start) * value;
+  const sparks = [];
+  let lastSample = -1;
+  if (!keyArtwork.complete) await keyArtwork.decode().catch(() => {});
+  await playFrames(1830, progress => {
+    ctx.clearRect(0, 0, width, height);
+    drawKeyPortal(ctx, source.x, source.y, radius, Math.min(1, progress / .59));
+    if (progress < .16) return;
+    const flight = Math.min(1, (progress - .16) / .49);
+    const ease = 1 - (1 - flight) ** 2;
+    const insertion = Math.min(1, Math.max(0, (progress - .65) / .13));
+    const turn = Math.min(1, Math.max(0, (progress - .78) / .15));
+    const x = mix(source.x - radius * 1.85, slot.x, ease) + insertion * size * .19;
+    const y = mix(source.y, slot.y, ease) - Math.sin(flight * Math.PI) * Math.min(48, width * .09);
+    const angle = mix(-1.88, -Math.PI * .75, flight);
+    const sample = Math.floor(progress * 95);
+    if (sample !== lastSample && flight < 1) {
+      sparks.push({x, y, time: progress});
+      lastSample = sample;
+    }
+    while (sparks.length && sparks[0].time < progress - .17) sparks.shift();
+    ctx.save();
+    ctx.shadowColor = '#f5ae72';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = '#fff0b4';
+    for (const [i, spark] of sparks.entries()) {
+      const age = (progress - spark.time) / .17;
+      ctx.globalAlpha = (1 - age) ** 2;
+      ctx.beginPath();
+      ctx.arc(spark.x - age * 12, spark.y + Math.sin(i * 2) * age * 13, 1 + i / sparks.length * 2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (keyArtwork.naturalWidth && progress < .99) {
+      ctx.save();
+      ctx.beginPath();
+      // The portal rim hides the trailing bow at launch. The lock hides the inserted bit.
+      const left = flight < .23 ? source.x - radius * .97 : 0;
+      const right = insertion ? slot.x : width;
+      ctx.rect(left, 0, right - left, height);
+      ctx.clip();
+      ctx.translate(x, y);
+      ctx.scale(1, 1 - .69 * Math.sin(turn * Math.PI));
+      ctx.rotate(angle);
+      ctx.globalAlpha = Math.min(1, (1 - progress) / .075);
+      ctx.shadowColor = '#ffd18c';
+      ctx.shadowBlur = 9;
+      ctx.drawImage(keyArtwork, -.125 * size, -.77 * size, size, size);
+      ctx.restore();
+    }
+    if (turn > 0) {
+      ctx.save();
+      ctx.globalAlpha = (1 - turn) * .82;
+      ctx.fillStyle = '#ffdeb0';
+      for (let i = 0; i < 16; i++) {
+        const angle = i * 2.399 - turn * 3;
+        const radius = 5 + turn * (28 + i % 4 * 8);
+        ctx.fillRect(slot.x + Math.cos(angle) * radius, slot.y + Math.sin(angle) * radius, 2, 2);
+      }
+      ctx.restore();
+    }
+  });
+  chainsReleased = true;
+  await playFrames(495, progress => {
+    drawChains(progress);
+    ctx.clearRect(0, 0, width, height);
+    ctx.save();
+    ctx.globalAlpha = (1 - progress) ** 2 * .92;
+    ctx.fillStyle = '#ffe4a5';
+    for (let i = 0; i < 24; i++) {
+      const side = i % 2 ? 1 : -1;
+      const distance = i % 6 * plate.width * .33;
+      ctx.fillRect(slot.x + side * (distance + progress * 66), slot.y + Math.sin(i * 3) * distance * .4 + progress * progress * 55, 2, 2);
+    }
+    ctx.restore();
+  });
+  chainCanvas.hidden = true;
+  ctx.clearRect(0, 0, width, height);
 }
 
 function createRefractionField(rect, center, scale) {
   const mapCanvas = document.createElement('canvas');
-  mapCanvas.width = 96;
-  mapCanvas.height = Math.max(48, Math.min(126, Math.round(96 * rect.height / rect.width)));
+  mapCanvas.width = 110;
+  mapCanvas.height = Math.max(48, Math.min(150, Math.round(110 * rect.height / rect.width)));
   const ctx = mapCanvas.getContext('2d');
   const {width, height} = mapCanvas;
   const pixels = ctx.createImageData(width, height);
-  const radius = Math.hypot(rect.width, rect.height) * .51;
+  const radius = Math.hypot(rect.width, rect.height) * .64;
   const points = [];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
@@ -257,15 +416,15 @@ function createRefractionField(rect, center, scale) {
     }
   }
   return (progress) => {
-    const phase = Math.sin(progress * Math.PI * .78);
+    const phase = progress * progress * (3 - 2 * progress);
     for (let i = 0; i < points.length; i++) {
       const {dx, dy, distance, angle, influence} = points[i];
-      const spin = angle - phase * (2.9 * influence ** 1.65 + .18 * influence);
-      const stretch = distance * (1 + phase * (.72 * influence + .25 * influence ** 2));
+      const spin = angle + phase * (5.8 * influence ** 1.6 + .28 * influence);
+      const stretch = distance * (1 + phase * (1.8 * influence + .52 * influence ** 2));
       const sampledX = Math.cos(spin) * stretch;
       const sampledY = Math.sin(spin) * stretch;
-      pixels.data[i*4] = 127.5 + (sampledX - dx) * 255 / scale;
-      pixels.data[i*4+1] = 127.5 + (sampledY - dy) * 255 / scale;
+      pixels.data[i*4] = 127.5 + (sampledX - dx) * 255 / (scale * rect.width);
+      pixels.data[i*4+1] = 127.5 + (sampledY - dy) * 255 / (scale * rect.height);
       pixels.data[i*4+2] = 128;
       pixels.data[i*4+3] = 255;
     }
@@ -275,25 +434,27 @@ function createRefractionField(rect, center, scale) {
 }
 
 async function bendSpace(scene) {
-  const room = scene.querySelector('.environment');
   const warp = document.getElementById('warp-strength');
   const map = document.getElementById('refraction-map');
-  const duration = 1340;
+  const duration = 1540;
   const door = scene.querySelector('.portal').getBoundingClientRect();
   const rect = scene.getBoundingClientRect();
-  const center = {x:door.left + door.width / 2 - rect.left, y:door.top + door.height * .46 - rect.top};
-  const scale = Math.max(rect.width,rect.height) * 1.55;
-  const render = createRefractionField(rect,center,scale);
-  const distorted = untilAnimation(room, 'refractionFade', duration + 180);
+  const center = {x: door.left + door.width / 2 - rect.left, y: door.top + door.height * .46 - rect.top};
+  const scale = 2.4;
+  const render = createRefractionField(rect, center, scale);
+  const vortex = scene.querySelector('.vortex-core');
+  vortex.style.setProperty('--vortex-x', `${center.x}px`);
+  vortex.style.setProperty('--vortex-y', `${center.y}px`);
+  map.setAttribute('href', render(0));
   let previousFrame = -1;
   scene.classList.add('warping');
-  await Promise.all([distorted, playFrames(duration, progress => {
+  await playFrames(duration, progress => {
     const frame = Math.floor(progress * 30);
     if (frame === previousFrame) return;
     previousFrame = frame;
     map.setAttribute('href', render(progress));
     warp.setAttribute('scale', String(scale));
-  })]);
+  });
 
   const flash = document.querySelector('.portal-flash');
   flash.style.setProperty('--flash-x', String(rect.left + center.x) + 'px');
@@ -364,7 +525,6 @@ export async function openDoor(destination = appPath) {
       await dissolveWard(scene, dust);
       await guideKey(scene, dust);
       const opened = untilAnimation(scene.querySelector('.leaf.right'), 'swingRight', 940);
-      scene.classList.remove('keying');
       scene.classList.add('opening');
       await opened;
       await bendSpace(scene);
