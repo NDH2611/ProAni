@@ -8,7 +8,7 @@ Website cá nhân hai tài khoản, gồm tranh, nhật ký, album và giọng n
 
 ## Bản v1.0.3
 
-- Bốn nhánh xích vàng neo ổ khóa trái tim vào hai cánh cửa.
+- Bốn nhánh xích vàng neo ổ khóa trái tim vào vách hai bên khung cửa. Vòng ma pháp mang chữ **ProAni** nằm sau ổ khóa, cạnh hai đuốc sáng lớn hơn.
 - Sau khi xác thực, chìa đầu tim đỏ bay ra từ cổng tròn sát mép trái, cắm vào ổ và xoay. Xích rã trước khi cửa mở. Cảnh phía sau cửa xoáy vào tâm cổng rồi chuyển trang.
 - Gateway tiếp tục dùng mã Google Authenticator sáu số. Trình duyệt bật giảm chuyển động sẽ chuyển trang ngay sau khi xác thực. Xem [ghi chú v1.0.3](docs/releases/v1.0.3.md).
 
