@@ -1,6 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {createGate,loadHashes} from './home-gate.mjs';
-import {readState,saveState,installPasskey} from './policy.mjs';
+import {readState,saveState,installTotp} from './policy.mjs';
 const mode=process.env.PROANI_GATE_MODE;
 const verifiedRequests=new WeakSet();
 let hashes=null;
@@ -11,7 +11,6 @@ if(mode==='legacy-fixture'){
 const server=createGate(hashes,{allowVerifiedSession:req=>verifiedRequests.has(req)});
 if(mode==='passkey'){
  const path='/state/state.json';const state=readState(path);
- const lib=await import('@simplewebauthn/server');
- installPasskey(server,{markVerified:req=>verifiedRequests.add(req),state,save:s=>saveState(path,s),lib,html:readFileSync(new URL('./index.html',import.meta.url)),js:readFileSync(new URL('./browser.mjs',import.meta.url))});
+ installTotp(server,{markVerified:req=>verifiedRequests.add(req),state,save:s=>saveState(path,s),html:readFileSync(new URL('./index.html',import.meta.url)),js:readFileSync(new URL('./browser.mjs',import.meta.url))});
 }
 server.listen(8080,'0.0.0.0');

@@ -8,9 +8,8 @@ Website cá nhân hai tài khoản, gồm tranh, nhật ký, album và giọng n
 
 ## Bản v1.0.2
 
-- **Đăng nhập:** ProAni dùng một cửa tại `/ProAni/_passkey/`. Chọn **Hòa** hoặc **Hương**, sau đó chọn **Xác thực Passkey** hoặc **Xác thực mã**. Mã khôi phục dùng một lần có 32 ký tự. Mã Google Authenticator 6 số khả dụng cho đúng tài khoản sau khi tin cậy trình duyệt. Quick Access và duyệt QR đã được gỡ. Link `/quick` cũ dẫn đến cửa đăng nhập.
-- **Cấp lại thông tin xác thực:** Khi Funnel và các container Home đã dừng, chạy `deploy/passkey-admin.ps1 -Action RotateAll` và nhập `ROTATE BOTH` để thu hồi Passkey cũ, cấp khóa Authenticator và tám mã khôi phục mới cho mỗi tài khoản. Để chỉ cấp lại mã khôi phục cho một người, dùng `-Action Recovery -Account hoa` hoặc `huong`.
-- **Bật Authenticator và thêm Passkey:** Thêm khóa Authenticator vào điện thoại theo chế độ dựa trên thời gian, SHA-1, 6 chữ số, chu kỳ 30 giây. Dùng một mã khôi phục để đăng nhập lần đầu, mở lại `/ProAni/_passkey/` và bấm **Bật Authenticator cho trình duyệt này**. Nếu muốn dùng Passkey, bấm **Thêm Passkey** khi còn đăng nhập. Ngày gặp, PIN và đồng ý chia sẻ trong ứng dụng tiếp tục áp dụng.
+- **Đăng nhập:** Tại `/ProAni/_passkey/`, chọn **Hòa** hoặc **Hương**, nhập sáu số trong Google Authenticator và bấm **Xác thực mã**. Passkey, mã khôi phục, tin cậy trình duyệt, Quick Access và duyệt QR đã được gỡ khỏi Gateway. Ngày gặp, PIN và đồng ý chia sẻ trong ứng dụng tiếp tục áp dụng.
+- **Khóa Authenticator:** Dùng khóa hiện tại của từng người sau khi cập nhật. Nếu cần cấp khóa mới, quản trị viên dừng Funnel và các container Home rồi chạy `deploy/passkey-admin.ps1 -Action TotpReset -Account hoa` hoặc `huong`. Thêm khóa mới vào điện thoại theo chế độ dựa trên thời gian, SHA-1, sáu chữ số, chu kỳ 30 giây.
 - **Ảnh và voice:** Container web dùng khóa ghi cục bộ trên Linux, ngoài thư mục media gắn từ Windows. File được mã hóa và chỉ hiện sau khi đã ghi đủ nội dung và metadata. Khi metadata của file cũ bị thiếu, tải lại đúng file để hệ thống xác thực nội dung và phục hồi metadata từ bản mã còn nguyên.
 - **Home:** Chạy `deploy/proani.ps1 -Action Start` để dựng Gateway và web. [Cloudflare Worker](deploy/cloudflare-worker.mjs) trong repo đưa mọi đường dẫn về Home. Worker cũ vẫn hoạt động vì Gateway xử lý link `/quick` cũ. Xem [ghi chú phát hành v1.0.2](docs/releases/v1.0.2.md).
 
@@ -36,7 +35,7 @@ flowchart TD
     G --> H
 ```
 
-Worker chuyển hướng trình duyệt. Gateway xác thực qua Passkey, mã khôi phục hoặc Google Authenticator trên trình duyệt đã tin cậy. Bên trong ứng dụng vẫn có ngày gặp, PIN, session và CSRF. Server mã hóa media và giữ nguyên byte. Oracle được hoãn. Home Server là nguồn ghi duy nhất hiện tại.
+Worker chuyển hướng trình duyệt. Gateway xác thực bằng mã Google Authenticator sáu số của từng tài khoản. Bên trong ứng dụng vẫn có ngày gặp, PIN, session và CSRF. Server mã hóa media và giữ nguyên byte. Oracle được hoãn. Home Server là nguồn ghi duy nhất hiện tại.
 
 ## Yêu cầu và thiết lập
 

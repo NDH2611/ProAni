@@ -378,73 +378,42 @@ export async function openDoor(destination = appPath) {
 if (document.body.dataset.theme === 'full') {
   const $=id=>document.getElementById(id);const base='/ProAni/_passkey/';
   async function post(path,data={}){const r=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json','x-proani-passkey':'1'},body:JSON.stringify(data),cache:'no-store',credentials:'same-origin'});if(!r.ok){const error=Error('HTTP '+r.status);error.status=r.status;throw error;}return r.json();}
-  let trustedAccount = null;
-  const account = () => $('gateway-account').value;
-  const browserTrusted = () => trustedAccount === account();
-  function configureOtp(recovery) {
-    const field=$('otp');
-    field.value='';
-    field.type=recovery?'password':'text';
-    field.inputMode=recovery?'text':'numeric';
-    field.maxLength=recovery?64:6;
-    field.autocomplete=recovery?'off':'one-time-code';
-    $('otp-label').textContent=recovery?'Mã khôi phục dùng một lần':'Mã Authenticator 6 số';
-    $('otp-hint').textContent=recovery
-      ? 'Dùng mã khôi phục gồm 32 ký tự từ 0–9 và a–f. Nếu đã lưu Passkey cho tài khoản này, bấm Xác thực Passkey.'
-      : 'Nhập 6 số đang hiển thị trong Google Authenticator.';
-    $('mode-otp').textContent=recovery?'Dùng mã Authenticator':'Dùng mã khôi phục';
-    $('mode-otp').setAttribute('aria-pressed',String(recovery));
-  }
-  function showAccountOtp() {
-    const trusted = browserTrusted();
-    configureOtp(!trusted);
-    $('mode-otp').hidden = !trusted;
-  }
-  $('gateway-account').addEventListener('change', showAccountOtp);
+  const otp=$('otp');
+  const verify=$('verifyOtp');
   async function refresh(){
     const s=await post('status');
-    trustedAccount=s.trustedAccount;
-    showAccountOtp();
     updatePrivacyLink(s.authenticated);
-    $('enter').hidden=!s.authenticated;
-    for (const id of ['gateway-account-label','totp','auth']) $(id).hidden=s.authenticated;
-    $('logout').hidden=!s.authenticated;
-    $('register').hidden=!s.canRegister;
-    $('trust').hidden=!s.authenticated||!s.totp;
+    for(const id of ['gateway-account-label','totp']) $(id).hidden=s.authenticated;
+    for(const id of ['enter','logout']) $(id).hidden=!s.authenticated;
     $('status').textContent=s.authenticated?'Đã xác thực. Có thể vào ProAni.':'';
-    if (wantsPrivacy()&&!s.authenticated) $('status').textContent='Xác thực cổng đăng nhập để mở trang Quyền riêng tư.';
+    if(wantsPrivacy()&&!s.authenticated) $('status').textContent='Xác thực để mở trang Quyền riêng tư.';
   }
-  async function run(fn){const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);try{await fn();}catch(e){$('status').textContent='Không thực hiện được: '+e.message;}finally{buttons.forEach(b=>b.disabled=false);}}
-  $('register').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseCreationOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const o=await post('register/options');const c=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(o)});await post('register/verify',c.toJSON());await refresh();$('status').textContent='Đã thêm Passkey cho tài khoản này.';});
-  $('auth').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseRequestOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const o=await post('auth/options',{account:account()});const c=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(o)});if((await post('auth/verify',c.toJSON())).ok!==true)throw Error('Xác thực không thành công');await openDoor(doorDestination());});
-  $('verifyOtp').onclick=()=>run(async()=>{
-    const field=$('otp'), recovery=field.type==='password';
-    const raw=field.value.trim();
-    const code=recovery?raw.toLowerCase():raw;
-    if(recovery&&!/^[a-f0-9]{32}$/.test(code))throw Error(
-      /^\d{6}$/.test(code)
-        ? 'Đây là mã Authenticator 6 số. Trình duyệt này cần được tin cậy trước. Hãy dùng Passkey hoặc mã khôi phục 32 ký tự để đăng nhập.'
-        : 'Hãy nhập mã khôi phục một lần gồm 32 ký tự từ 0–9 và a–f.');
-    if(!recovery&&!/^\d{6}$/.test(code))throw Error('Hãy nhập đủ 6 số trong Google Authenticator.');
+  async function run(button,action){
+    button.disabled=true;
+    try{await action();}
+    catch(error){$('status').textContent=error.message;}
+    finally{button.disabled=false;}
+  }
+  verify.onclick=()=>run(verify,async()=>{
+    const code=otp.value.trim();
+    if(!/^\d{6}$/.test(code))throw Error('Nhập đủ 6 số trong Google Authenticator.');
     try{
-      await post('totp/verify',{code,account:account()});
+      await post('totp/verify',{code,account:$('gateway-account').value});
     }catch(error){
-      if(error.status===403)throw Error('Phiên đăng nhập hoặc quyền sử dụng mã đã hết. Hãy tải lại trang rồi thử lại.');
-      if(error.status===400)throw Error(recovery?'Mã khôi phục sai tài khoản hoặc đã được dùng.':'Mã không đúng, đã hết hạn hoặc đã dùng.');
-      if(error.status===429)throw Error('Đã nhập sai nhiều lần. Hãy chờ rồi thử lại.');
-      throw error;
+      const messages={
+        400:'Mã không đúng, đã hết hạn hoặc đã dùng. Thử mã mới trong Google Authenticator.',
+        403:'Phiên xác thực đã hết. Tải lại trang rồi thử lại.',
+        409:'Tài khoản chưa được thiết lập Google Authenticator trên Home Server.',
+        429:'Đã thử sai nhiều lần. Chờ 5 phút rồi thử lại.',
+        503:'Gateway chưa lưu được phiên xác thực. Thử lại sau.'
+      };
+      throw Error(messages[error.status]??'Chưa kết nối được Gateway. Thử lại sau.');
     }
-    field.value='';
+    otp.value='';
     await openDoor(doorDestination());
   });
-  $('trust').onclick=()=>run(async()=>{await post('trust');await refresh();$('status').textContent='Đã bật Authenticator cho tài khoản này trên trình duyệt.';});
-  $('mode-otp').onclick=()=>{
-    if(!browserTrusted())return;
-    configureOtp($('otp').type==='text');
-    $('otp').focus();
-  };
-  $('otp').addEventListener('keydown',event=>{if(event.key==='Enter')$('verifyOtp').click();});
-  $('logout').onclick=()=>run(async()=>{await post('logout');location.reload();});
-  refresh().catch(e=>$('status').textContent='Không thể kiểm tra: '+e.message);
+  otp.addEventListener('keydown',event=>{if(event.key==='Enter')verify.click();});
+  $('logout').onclick=()=>run($('logout'),async()=>{await post('logout');location.reload();});
+  refresh().catch(()=>$('status').textContent='Chưa kết nối được Gateway. Tải lại trang rồi thử lại.');
   $('enter').onclick=event=>{event.preventDefault();void openDoor(doorDestination());};
 }

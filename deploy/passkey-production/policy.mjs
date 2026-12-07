@@ -1,41 +1,41 @@
-import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
+import {createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs';
 const accounts=['hoa','huong'];
 const hex=/^[a-f0-9]{64}$/;
-const b64=/^[A-Za-z0-9_-]+$/;
 const token=()=>randomBytes(32).toString('hex');
-const sha=v=>createHash('sha256').update(v).digest('hex');
 const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 export function base32(bytes){let out='',v=0,b=0;for(const x of bytes){v=(v<<8)|x;b+=8;while(b>=5){out+=alphabet[(v>>>(b-=5))&31];}}if(b)out+=alphabet[(v<<(5-b))&31];return out;}
 export function totpAt(secret,step){const buf=Buffer.alloc(8);buf.writeBigUInt64BE(BigInt(step));const h=createHmac('sha1',Buffer.from(secret,'hex')).update(buf).digest();const offset=h[19]&15;return String((h.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0');}
-export function newTotp(){const secret=randomBytes(20);const codes=Array.from({length:8},()=>randomBytes(16).toString('hex'));return {secret:base32(secret),codes,record:{secret:secret.toString('hex'),lastStep:-1,recovery:codes.map(sha),attempts:[]}};}
-function validTotp(t){return t&&/^[a-f0-9]{40}$/.test(t.secret)&&Number.isSafeInteger(t.lastStep)&&t.lastStep>=-1&&Array.isArray(t.recovery)&&t.recovery.length<=8&&t.recovery.every(x=>hex.test(x))&&Array.isArray(t.attempts)&&t.attempts.length<=5&&t.attempts.every(x=>Number.isSafeInteger(x)&&x>=0);}
-export const newAccount=()=>({record:{userID:randomBytes(32).toString('base64url'),enrollment:null,credential:null}});
+export function newTotp(){
+ const secret=randomBytes(20);
+ return {secret:base32(secret),record:{secret:secret.toString('hex'),lastStep:-1,attempts:[]}};
+}
+function validTotp(t){return t&&/^[a-f0-9]{40}$/.test(t.secret)&&Number.isSafeInteger(t.lastStep)&&t.lastStep>=-1&&Array.isArray(t.attempts)&&t.attempts.length<=5&&t.attempts.every(x=>Number.isSafeInteger(x)&&x>=0);}
 export function validateState(s){
- if(!s||s.version!==1||typeof s.origin!=='string'||!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(s.origin)||Object.keys(s.accounts||{}).sort().join(',')!=='hoa,huong')throw Error('Invalid passkey state');
- for(const u of accounts){const a=s.accounts[u];if(!a||typeof a.userID!=='string'||!b64.test(a.userID)||Buffer.from(a.userID,'base64url').length!==32)throw Error('Invalid account');
- if(a.totp!==undefined&&!validTotp(a.totp))throw Error('Invalid TOTP state');
- if(a.credential===null){if(a.enrollment!==null&&(typeof a.enrollment!=='string'||!hex.test(a.enrollment)))throw Error('Invalid legacy enrollment');}
- else{const c=a.credential;if(a.enrollment!==null||!c||typeof c.id!=='string'||!b64.test(c.id)||c.id.length>2048||typeof c.publicKey!=='string'||!b64.test(c.publicKey)||c.publicKey.length>8192||!Number.isSafeInteger(c.counter)||c.counter<0)throw Error('Invalid credential');}}
- if(s.accounts.hoa.userID===s.accounts.huong.userID||s.accounts.hoa.credential?.id&&s.accounts.hoa.credential.id===s.accounts.huong.credential?.id)throw Error('Duplicate account credential');return s;
+ if(!s||s.version!==1||typeof s.origin!=='string'||!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(s.origin)||Object.keys(s.accounts||{}).sort().join(',')!=='hoa,huong')throw Error('Invalid gateway state');
+ for(const u of accounts){
+  const a=s.accounts[u];
+  if(!a||typeof a!=='object'||Array.isArray(a))throw Error('Invalid account');
+  if(a.totp!==undefined&&!validTotp(a.totp))throw Error('Invalid TOTP state');
+ }
+ return s;
 }
 export function readState(path){return validateState(JSON.parse(readFileSync(path,'utf8')));}
 export function saveState(path,state){validateState(state);const temp=path+'.'+token()+'.tmp';try{writeFileSync(temp,JSON.stringify(state),{mode:0o600,flag:'wx'});renameSync(temp,path);}finally{try{unlinkSync(temp)}catch{}}}
 const prefix='/ProAni/_passkey/';
-const cname='__Host-proani-pk', trustCookie='__Host-proani-trust';
+const cname='__Host-proani-pk';
 const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-dyOfrbcntTBMl6nz5+AsAj51itJL1cUcXulrTuudh7c='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 function send(res,status,data,type='application/json',extra={}){res.writeHead(status,{...h,'content-type':type,...extra});res.end(type==='application/json'?JSON.stringify(data):data);}
 function cookie(req,cname){const vals=String(req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(cname+'='));return vals.length===1&&hex.test(vals[0].slice(cname.length+1))?vals[0].slice(cname.length+1):null;}
 const setCookie=(name,id,age='')=>`${name}=${id}; Path=/; Secure; HttpOnly; SameSite=Strict${age}`;
 const clearCookie=name=>setCookie(name,'','; Max-Age=0');
 async function body(req){let len=0;const chunks=[];for await(const c of req){len+=c.length;if(len>65536)throw Error('Too large');chunks.push(c);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
-export function installPasskey(server,{state,save,lib,html,js,markVerified,now=Date.now}){
+export function installTotp(server,{state,save,html,js,markVerified,now=Date.now}){
  validateState(state);
  const origin=state.origin,rpID=new URL(origin).hostname;
  const original=server.listeners('request')[0];
  server.removeAllListeners('request');
- const sessions=new Map(), trusted=new Map();
- let busy=false;
+ const sessions=new Map();
 
  function active(id){
   const session=sessions.get(id);
@@ -48,40 +48,41 @@ export function installPasskey(server,{state,save,lib,html,js,markVerified,now=D
    else if(session.authenticated===authenticated)count++;
   }
   if(count>=64)throw Error('Session limit');
-  const id=token(), session={id,u,expires:now()+300000,authenticated,pending:null};
+  const id=token(), session={id,u,expires:now()+300000,authenticated};
   sessions.set(id,session);
   return session;
  }
- function grant(s,u,res,until=Infinity){
+ function grant(s,u,res){
   const n=make(u,true);
   sessions.delete(s.id);
-  n.expires=Math.min(now()+12*3600000,until);
+  n.expires=now()+12*3600000;
   return send(res,200,{ok:true,approved:true},'application/json',{'set-cookie':setCookie(cname,n.id)});
  }
- function take(s,kind){const p=s.pending;s.pending=null;if(!p||p.kind!==kind||p.expires<=now())throw Error('Challenge invalid');return p.challenge;}
- function trustedBrowser(req){
-  const id=cookie(req,trustCookie);
-  const saved=trusted.get(id);
-  return saved?.expires>now()?saved:null;
- }
- function remember(req,u,res){
-  const previous=cookie(req,trustCookie);
-  trusted.delete(previous);
-  for(const [id,t] of trusted)if(t.expires<=now())trusted.delete(id);
-  if(trusted.size>=64)return send(res,429,{ok:false});
-  const id=token();
-  trusted.set(id,{u,expires:now()+7*86400000});
-  return send(res,200,{ok:true},'application/json',{'set-cookie':setCookie(trustCookie,id,'; Max-Age=604800')});
- }
- function verifyTotp(s,u,input,res,until=Infinity){
-    const a=state.accounts[u];
-    if(!a.totp||typeof input.code!=='string'||!/^([0-9]{6}|[a-f0-9]{32})$/.test(input.code))throw Error('Invalid factor');
-    const next=structuredClone(state),t=next.accounts[u].totp,stamp=now();t.attempts=t.attempts.filter(x=>x>stamp-300000);
-    let valid=false;
-    if(input.code.length===6){if(t.attempts.length>=5)return send(res,429,{ok:false});t.attempts.push(stamp);const step=Math.floor(stamp/30000);for(const k of [step,step-1,step+1])if(k>=0&&k>t.lastStep&&timingSafeEqual(Buffer.from(totpAt(t.secret,k)),Buffer.from(input.code))){t.lastStep=k;valid=true;break;}}
-    else{const hash=sha(input.code),i=t.recovery.findIndex(x=>timingSafeEqual(Buffer.from(x,'hex'),Buffer.from(hash,'hex')));if(i<0)throw Error('Factor denied');t.recovery.splice(i,1);valid=true;}
-    if(valid)t.attempts=[];save(next);state=next;if(!valid)throw Error('Factor denied');
-    return grant(s,u,res,until);
+ function verifyTotp(session,account,code,res){
+  const configured=accounts.includes(account)&&state.accounts[account].totp;
+  if(!configured)return send(res,409,{ok:false});
+  if(typeof code!=='string'||!/^\d{6}$/.test(code))return send(res,400,{ok:false});
+
+  const next=structuredClone(state);
+  const totp=next.accounts[account].totp;
+  const stamp=now();
+  totp.attempts=totp.attempts.filter(attempt=>attempt>stamp-300000);
+  if(totp.attempts.length>=5)return send(res,429,{ok:false});
+
+  const step=Math.floor(stamp/30000);
+  const submitted=Buffer.from(code);
+  const accepted=[step,step-1,step+1].find(candidate=>
+   candidate>=0&&candidate>totp.lastStep&&timingSafeEqual(Buffer.from(totpAt(totp.secret,candidate)),submitted));
+  if(accepted===undefined){
+   totp.attempts.push(stamp);
+  }else{
+   totp.lastStep=accepted;
+   totp.attempts=[];
+  }
+  save(next);
+  state=next;
+  if(accepted===undefined)return send(res,400,{ok:false});
+  return grant(session,account,res);
  }
  server.on('request',async(req,res)=>{
   if(req.headers.host!==rpID)return send(res,401,{ok:false});
@@ -102,7 +103,7 @@ export function installPasskey(server,{state,save,lib,html,js,markVerified,now=D
    }
    markVerified(req);
    if(req.headers.cookie){
-    const privateNames=[cname,trustCookie,'__Host-proani-quick'];
+    const privateNames=[cname,'__Host-proani-trust','__Host-proani-quick'];
     req.headers.cookie=req.headers.cookie.split(';').map(x=>x.trim()).filter(x=>!privateNames.some(name=>x.startsWith(name+'='))).join('; ');
    }
    return original(req,res);
@@ -122,50 +123,19 @@ export function installPasskey(server,{state,save,lib,html,js,markVerified,now=D
   if(!input||typeof input!=='object'||Array.isArray(input))return send(res,400,{ok:false});
   if(active(s.id)!==s)return send(res,403,{ok:false});
   const action=route.slice(prefix.length);
-  if(busy)return send(res,429,{ok:false});
-  busy=true;
   try{
-   const trust=trustedBrowser(req);
-   const challengeResponse=action==='register/verify'||action==='auth/verify';
-   const u=s.authenticated||challengeResponse?s.u:input.account;
-   const a=accounts.includes(u)?state.accounts[u]:null;
-   let options,r;
    switch(action){
-   case 'status':return send(res,200,{ok:true,authenticated:s.authenticated,totp:s.authenticated&&!!a?.totp,canRegister:s.authenticated&&a?.credential===null,trustedAccount:trust?.u??null});
+   case 'status':
+    return send(res,200,{ok:true,authenticated:s.authenticated});
    case 'logout':
     sessions.delete(s.id);
     return send(res,200,{ok:true},'application/json',{'set-cookie':clearCookie(cname)});
-   case 'trust':
-    if(!s.authenticated||!a?.totp)return send(res,403,{ok:false});
-    return remember(req,u,res);
-   case 'totp/verify': {
-    if(s.authenticated||typeof input.code!=='string')return send(res,403,{ok:false});
-    if(/^\d{6}$/.test(input.code)){
-     if(!trust||trust.u!==u)return send(res,403,{ok:false});
-     return verifyTotp(s,trust.u,input,res,trust.expires);
-    }
-    if(!a?.totp||!/^[a-f0-9]{32}$/.test(input.code))return send(res,403,{ok:false});
-    return verifyTotp(s,u,input,res);
+   case 'totp/verify':
+    if(s.authenticated)return send(res,403,{ok:false});
+    return verifyTotp(s,input.account,input.code,res);
+   default:
+    return send(res,404,{ok:false});
    }
-   case 'register/options':
-    if(!s.authenticated||!a||a.credential)return send(res,403,{ok:false});
-    options=await lib.generateRegistrationOptions({rpName:'ProAni',rpID,userID:Buffer.from(a.userID,'base64url'),userName:u,attestationType:'none',authenticatorSelection:{residentKey:'required',userVerification:'required'}});
-    s.pending={kind:'reg',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
-   case 'register/verify':
-    if(!s.authenticated||!a||a.credential)return send(res,403,{ok:false});
-    r=await lib.verifyRegistrationResponse({response:input,expectedChallenge:take(s,'reg'),expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true});
-    if(!r.verified||!r.registrationInfo?.credential)throw Error('Registration denied');const c=r.registrationInfo.credential;
-    {const next=structuredClone(state);next.accounts[u].credential={id:c.id,publicKey:Buffer.from(c.publicKey).toString('base64url'),counter:c.counter};next.accounts[u].enrollment=null;save(next);state=next;}
-    return send(res,200,{ok:true});
-   case 'auth/options':
-    if(s.authenticated||!a?.credential)throw Error('Not enrolled');options=await lib.generateAuthenticationOptions({rpID,allowCredentials:[{id:a.credential.id}],userVerification:'required'});s.u=u;s.pending={kind:'auth',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
-   case 'auth/verify':
-    if(s.authenticated||!a?.credential||input.id!==a.credential.id)throw Error('Credential mismatch');r=await lib.verifyAuthenticationResponse({response:input,expectedChallenge:take(s,'auth'),expectedOrigin:origin,expectedRPID:rpID,credential:{...a.credential,publicKey:Buffer.from(a.credential.publicKey,'base64url')},requireUserVerification:true});
-    if(!r.verified)throw Error('Assertion denied');{const next=structuredClone(state);next.accounts[u].credential.counter=r.authenticationInfo.newCounter;save(next);state=next;}
-    // Rotate session ID after authentication; a replay with old ID is rejected.
-    return grant(s,u,res);
-   default:return send(res,404,{ok:false});
-   }
-  }catch{s.pending=null;return send(res,400,{ok:false});}finally{busy=false;}
+  }catch{return send(res,503,{ok:false});}
  });return server;
 }
