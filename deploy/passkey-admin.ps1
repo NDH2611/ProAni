@@ -17,7 +17,7 @@ try{
   if((Read-Host 'Replace both accounts Passkeys, Authenticator keys and recovery codes? Type ROTATE BOTH') -cne 'ROTATE BOTH'){throw 'Cancelled'}
  }
  if($Action -eq 'Recovery'){if(!$Account){throw 'Select account'};if((Read-Host "Replace only the recovery codes for $Account? Type RECOVERY") -cne 'RECOVERY'){throw 'Cancelled'}}
- if($Action -eq 'Reset'){if(!$Account){throw 'Select account'};if((Read-Host "Revoke $Account Passkey and issue new enrollment code? Type RESET") -cne 'RESET'){throw 'Cancelled'}}
+ if($Action -eq 'Reset'){if(!$Account){throw 'Select account'};if((Read-Host "Revoke $Account Passkey so it can be added again after sign-in? Type RESET") -cne 'RESET'){throw 'Cancelled'}}
  if($Action -in @('Totp','TotpReset')){if(!$Account){throw 'Select account'};if((Read-Host 'Create or replace Authenticator setup key for $Account (existing key is retained for Totp)? Type TOTP') -cne 'TOTP'){throw 'Cancelled'}}
  if(!(Test-Path $dir)){New-Item -ItemType Directory -Path $dir|Out-Null}
  $sid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value

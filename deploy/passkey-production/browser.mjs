@@ -407,14 +407,15 @@ if (document.body.dataset.theme === 'full') {
     showAccountOtp();
     updatePrivacyLink(s.authenticated);
     $('enter').hidden=!s.authenticated;
-    for (const id of ['gateway-account-label','totp','enroll','auth']) $(id).hidden=s.authenticated;
+    for (const id of ['gateway-account-label','totp','auth']) $(id).hidden=s.authenticated;
     $('logout').hidden=!s.authenticated;
+    $('register').hidden=!s.canRegister;
     $('trust').hidden=!s.authenticated||!s.totp;
     $('status').textContent=s.authenticated?'Đã xác thực. Có thể vào ProAni.':'';
     if (wantsPrivacy()&&!s.authenticated) $('status').textContent='Xác thực cổng đăng nhập để mở trang Quyền riêng tư.';
   }
   async function run(fn){const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);try{await fn();}catch(e){$('status').textContent='Không thực hiện được: '+e.message;}finally{buttons.forEach(b=>b.disabled=false);}}
-  $('register').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseCreationOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const code=$('code').value.trim();$('code').value='';const o=await post('register/options',{code,account:account()});const c=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(o)});await post('register/verify',c.toJSON());await refresh();$('enroll').open=false;$('status').textContent='Đã đăng ký Passkey. Bấm Xác thực Passkey để vào ProAni.';});
+  $('register').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseCreationOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const o=await post('register/options');const c=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(o)});await post('register/verify',c.toJSON());await refresh();$('status').textContent='Đã thêm Passkey cho tài khoản này.';});
   $('auth').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseRequestOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const o=await post('auth/options',{account:account()});const c=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(o)});if((await post('auth/verify',c.toJSON())).ok!==true)throw Error('Xác thực không thành công');await openDoor(doorDestination());});
   $('verifyOtp').onclick=()=>run(async()=>{
     const field=$('otp'), recovery=field.type==='password';

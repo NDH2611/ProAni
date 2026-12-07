@@ -174,7 +174,6 @@ main button.text-activated::after{animation:buttonSparkle .52s ease both}
 
 #gateway-account{font:inherit;color:inherit;background:#241c20;border:1px solid var(--metal);border-radius:5px;margin-left:.4em;padding:.22em .4em}
 #gateway-account-label{margin:6px 0 10px;text-align:center}
-#enroll summary{cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
 </style>
 </head>
 <body data-theme="full">
@@ -223,11 +222,6 @@ main button.text-activated::after{animation:buttonSparkle .52s ease both}
 <main aria-label="Đăng nhập ProAni">
 <p id="status" role="status" aria-live="polite">Đang kiểm tra…</p>
 <label id="gateway-account-label">Tài khoản <select id="gateway-account"><option value="hoa">Hòa</option><option value="huong">Hương</option></select></label>
-<details id="enroll"><summary>Đăng ký Passkey bằng mã cấp riêng</summary>
-<label for="code">Mã đăng ký một lần</label>
-<input id="code" type="password" autocomplete="off">
-<button id="register" type="button">Đăng ký Passkey</button>
-</details>
 <button id="auth" type="button" hidden>Xác thực Passkey</button>
 <section id="totp" hidden>
 <label for="otp" id="otp-label">Mã khôi phục dùng một lần</label>
@@ -236,6 +230,7 @@ main button.text-activated::after{animation:buttonSparkle .52s ease both}
 <button id="verifyOtp" type="button">Xác thực mã</button>
 <button class="mode-button" id="mode-otp" type="button" aria-pressed="false">Dùng mã khôi phục</button>
 </section>
+<button id="register" type="button" hidden>Thêm Passkey</button>
 <button id="trust" type="button" hidden>Bật Authenticator cho trình duyệt này</button>
 <button id="logout" type="button" hidden>Khóa phiên Gateway</button>
 <nav aria-label="Điều hướng">

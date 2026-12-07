@@ -10,12 +10,12 @@ export function base32(bytes){let out='',v=0,b=0;for(const x of bytes){v=(v<<8)|
 export function totpAt(secret,step){const buf=Buffer.alloc(8);buf.writeBigUInt64BE(BigInt(step));const h=createHmac('sha1',Buffer.from(secret,'hex')).update(buf).digest();const offset=h[19]&15;return String((h.readUInt32BE(offset)&0x7fffffff)%1000000).padStart(6,'0');}
 export function newTotp(){const secret=randomBytes(20);const codes=Array.from({length:8},()=>randomBytes(16).toString('hex'));return {secret:base32(secret),codes,record:{secret:secret.toString('hex'),lastStep:-1,recovery:codes.map(sha),attempts:[]}};}
 function validTotp(t){return t&&/^[a-f0-9]{40}$/.test(t.secret)&&Number.isSafeInteger(t.lastStep)&&t.lastStep>=-1&&Array.isArray(t.recovery)&&t.recovery.length<=8&&t.recovery.every(x=>hex.test(x))&&Array.isArray(t.attempts)&&t.attempts.length<=5&&t.attempts.every(x=>Number.isSafeInteger(x)&&x>=0);}
-export const newAccount=()=>{const code=token();return {code,record:{userID:randomBytes(32).toString('base64url'),enrollment:sha(code),credential:null}}};
+export const newAccount=()=>({record:{userID:randomBytes(32).toString('base64url'),enrollment:null,credential:null}});
 export function validateState(s){
  if(!s||s.version!==1||typeof s.origin!=='string'||!/^https:\/\/[a-z0-9-]+\.[a-z0-9-]+\.ts\.net$/.test(s.origin)||Object.keys(s.accounts||{}).sort().join(',')!=='hoa,huong')throw Error('Invalid passkey state');
  for(const u of accounts){const a=s.accounts[u];if(!a||typeof a.userID!=='string'||!b64.test(a.userID)||Buffer.from(a.userID,'base64url').length!==32)throw Error('Invalid account');
  if(a.totp!==undefined&&!validTotp(a.totp))throw Error('Invalid TOTP state');
- if(a.credential===null){if(typeof a.enrollment!=='string'||!hex.test(a.enrollment))throw Error('Missing enrollment');}
+ if(a.credential===null){if(a.enrollment!==null&&(typeof a.enrollment!=='string'||!hex.test(a.enrollment)))throw Error('Invalid legacy enrollment');}
  else{const c=a.credential;if(a.enrollment!==null||!c||typeof c.id!=='string'||!b64.test(c.id)||c.id.length>2048||typeof c.publicKey!=='string'||!b64.test(c.publicKey)||c.publicKey.length>8192||!Number.isSafeInteger(c.counter)||c.counter<0)throw Error('Invalid credential');}}
  if(s.accounts.hoa.userID===s.accounts.huong.userID||s.accounts.hoa.credential?.id&&s.accounts.hoa.credential.id===s.accounts.huong.credential?.id)throw Error('Duplicate account credential');return s;
 }
@@ -23,7 +23,7 @@ export function readState(path){return validateState(JSON.parse(readFileSync(pat
 export function saveState(path,state){validateState(state);const temp=path+'.'+token()+'.tmp';try{writeFileSync(temp,JSON.stringify(state),{mode:0o600,flag:'wx'});renameSync(temp,path);}finally{try{unlinkSync(temp)}catch{}}}
 const prefix='/ProAni/_passkey/';
 const cname='__Host-proani-pk', trustCookie='__Host-proani-trust';
-const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-HTuw9YQcCp5ll0vGkctp47iSHvSjzb4641dy8v3HCx8='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
+const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-dyOfrbcntTBMl6nz5+AsAj51itJL1cUcXulrTuudh7c='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 function send(res,status,data,type='application/json',extra={}){res.writeHead(status,{...h,'content-type':type,...extra});res.end(type==='application/json'?JSON.stringify(data):data);}
 function cookie(req,cname){const vals=String(req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(cname+'='));return vals.length===1&&hex.test(vals[0].slice(cname.length+1))?vals[0].slice(cname.length+1):null;}
 const setCookie=(name,id,age='')=>`${name}=${id}; Path=/; Secure; HttpOnly; SameSite=Strict${age}`;
@@ -131,7 +131,7 @@ export function installPasskey(server,{state,save,lib,html,js,markVerified,now=D
    const a=accounts.includes(u)?state.accounts[u]:null;
    let options,r;
    switch(action){
-   case 'status':return send(res,200,{ok:true,authenticated:s.authenticated,totp:s.authenticated&&!!a?.totp,trustedAccount:trust?.u??null});
+   case 'status':return send(res,200,{ok:true,authenticated:s.authenticated,totp:s.authenticated&&!!a?.totp,canRegister:s.authenticated&&a?.credential===null,trustedAccount:trust?.u??null});
    case 'logout':
     sessions.delete(s.id);
     return send(res,200,{ok:true},'application/json',{'set-cookie':clearCookie(cname)});
@@ -148,14 +148,15 @@ export function installPasskey(server,{state,save,lib,html,js,markVerified,now=D
     return verifyTotp(s,u,input,res);
    }
    case 'register/options':
-    if(s.authenticated||!a||a.credential||typeof input.code!=='string'||!hex.test(input.code)||!timingSafeEqual(Buffer.from(sha(input.code),'hex'),Buffer.from(a.enrollment,'hex')))throw Error('Enrollment denied');
+    if(!s.authenticated||!a||a.credential)return send(res,403,{ok:false});
     options=await lib.generateRegistrationOptions({rpName:'ProAni',rpID,userID:Buffer.from(a.userID,'base64url'),userName:u,attestationType:'none',authenticatorSelection:{residentKey:'required',userVerification:'required'}});
-    s.u=u;s.pending={kind:'reg',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
+    s.pending={kind:'reg',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
    case 'register/verify':
-    if(s.authenticated||!a||a.credential)throw Error('Already enrolled');r=await lib.verifyRegistrationResponse({response:input,expectedChallenge:take(s,'reg'),expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true});
+    if(!s.authenticated||!a||a.credential)return send(res,403,{ok:false});
+    r=await lib.verifyRegistrationResponse({response:input,expectedChallenge:take(s,'reg'),expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true});
     if(!r.verified||!r.registrationInfo?.credential)throw Error('Registration denied');const c=r.registrationInfo.credential;
     {const next=structuredClone(state);next.accounts[u].credential={id:c.id,publicKey:Buffer.from(c.publicKey).toString('base64url'),counter:c.counter};next.accounts[u].enrollment=null;save(next);state=next;}
-    return send(res,200,{ok:true}); // separate assertion required before entering app
+    return send(res,200,{ok:true});
    case 'auth/options':
     if(s.authenticated||!a?.credential)throw Error('Not enrolled');options=await lib.generateAuthenticationOptions({rpID,allowCredentials:[{id:a.credential.id}],userVerification:'required'});s.u=u;s.pending={kind:'auth',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
    case 'auth/verify':

@@ -29,7 +29,7 @@ if($Action -eq 'Prepare'){
  Child '.\deploy\final-home-check.ps1' @('-Recovery')
  Child '.\deploy\owner-rights-check.ps1'
  & git diff --check;CheckNative;& git diff --cached --check;CheckNative
- Write-Host 'PASS technical preparation. Keep enrollment codes private. Public HTTPS / both real factor and consent tests still required before v1.0.0.'
+ Write-Host 'PASS technical preparation. Keep setup keys and recovery codes private. Public HTTPS / both real factor and consent tests still required before v1.0.0.'
  return
 }
 if((git rev-parse --short=7 HEAD) -ne '3484917'){throw 'Expected base commit; do not duplicate release'}
