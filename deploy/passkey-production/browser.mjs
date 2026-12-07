@@ -124,14 +124,14 @@ function textParticles(targets, region) {
   const w = sprite.width, h = sprite.height;
   const pixels = brush.getImageData(0, 0, w, h).data;
   const particles = [];
-  const sample = Math.max(3, Math.round(Math.sqrt(w * h) / 190));
+  const sample = Math.max(2, Math.round(Math.sqrt(w * h) / 360));
   for (let y = 0; y < h; y += sample) {
     for (let x = 0; x < w; x += sample) {
-      if (pixels[(y * w + x) * 4 + 3] < 115 || Math.random() < .19) continue;
+      if (pixels[(y * w + x) * 4 + 3] < 98 || Math.random() < .20) continue;
       particles.push({
         x, y, drift: (Math.random() - .5) * 56,
         fall: 18 + Math.random() * 66,
-        size: .55 + Math.random() * 1.55,
+        size: .75 + Math.random() * 1.8,
       });
     }
   }
@@ -154,20 +154,20 @@ async function dissolveForm(scene, dust) {
     const last = bounds.at(-1).rect.bottom - region.top;
     const distance = Math.max(1, last - first);
     const particles = textParticles(targets, region);
-    for (const p of particles) p.release = Math.max(0, (p.y - first) / distance) * .76;
+    for (const p of particles) p.release = Math.max(0, (p.y - first) / distance) * .65;
 
     context.fillStyle = bright;
     context.shadowColor = glow;
     context.shadowBlur = 5;
-    await playFrames(1040, progress => {
-      const sweep = region.top + first + distance * Math.min(1.15, progress / .77);
+    await playFrames(1180, progress => {
+      const sweep = region.top + first + distance * Math.min(1.15, progress / .65);
       for (const {element, rect} of bounds) {
         const percent = Math.max(0, Math.min(110, (sweep - rect.top) / rect.height * 100));
         element.style.setProperty('--dissolve', `${percent}%`);
       }
       context.clearRect(0, 0, width, height);
       for (const p of particles) {
-        const age = (progress - p.release) / .24;
+        const age = (progress - p.release) / .34;
         if (age < 0 || age >= 1) continue;
         context.globalAlpha = (1 - age) * .97;
         context.fillRect(p.x + p.drift * age, p.y + p.fall * age * age, p.size, p.size);
@@ -354,12 +354,12 @@ function bindingParticles(layers, region) {
     const rect = canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) continue;
     const ratio = canvas.width / rect.width;
-    const step = Math.max(2, Math.ceil(ratio * 4));
+    const step = Math.max(2, Math.ceil(ratio * 3.1));
     const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     for (let y = 0; y < canvas.height; y += step) {
       for (let x = 0; x < canvas.width; x += step) {
         const offset = (y * canvas.width + x) * 4;
-        if (pixels[offset + 3] < 110 || Math.max(...pixels.subarray(offset, offset + 3)) < 125) continue;
+        if (pixels[offset + 3] < 110 || Math.max(pixels[offset], pixels[offset + 1], pixels[offset + 2]) < 125) continue;
         const screenY = y / ratio;
         particles.push({
           x: rect.left - region.left + x / ratio,
@@ -367,7 +367,7 @@ function bindingParticles(layers, region) {
           release: (screenY / rect.height) * .52,
           vx: (Math.random() - .5) * 90,
           vy: -13 - Math.random() * 57,
-          size: .6 + Math.random() * 1.45,
+          size: .78 + Math.random() * 1.52,
           phase: Math.random() * Math.PI * 2, color
         });
       }
@@ -382,7 +382,7 @@ async function dissolveBindings(dust) {
   if (dust) {
     const {context: ctx, canvas, width, height} = dust;
     const particles = bindingParticles(layers, canvas.getBoundingClientRect());
-    await playFrames(1320, progress => {
+    await playFrames(1470, progress => {
       for (const [layer] of layers) layer.style.setProperty('--dissolve', `${Math.min(108, progress / .52 * 108)}%`);
       ctx.clearRect(0, 0, width, height);
       ctx.save();
@@ -391,7 +391,7 @@ async function dissolveBindings(dust) {
         ctx.shadowBlur = 4;
         for (const p of particles) {
           if (p.color !== color) continue;
-          const age = (progress - p.release) / .45;
+          const age = (progress - p.release) / .48;
           if (age < 0 || age >= 1) continue;
           const shine = .43 + .57 * Math.sin(p.phase + age * 13) ** 2;
           ctx.globalAlpha = (1 - age) * shine;
@@ -429,38 +429,62 @@ async function guideKey(dust) {
   if (!dust) return;
   const {context: ctx, canvas, width, height} = dust;
   const region = canvas.getBoundingClientRect();
-  const plate = lockPlate.getBoundingClientRect();
-  const slot = {x: plate.left - region.left + plate.width * .50, y: plate.top - region.top + plate.height * .53};
-  const size = Math.min(114, Math.max(69, width * .23));
-  const source = {x: -size * .18, y: Math.min(height - 50, slot.y + Math.min(width * .19, 133))};
-  const mix = (start, end, value) => start + (end - start) * value;
+  const hole = lockPlate.querySelector('.plate-slot').getBoundingClientRect();
+  const slot = {x: hole.left + hole.width / 2 - region.left, y: hole.top + hole.height * .27 - region.top};
+  const size = Math.min(124, Math.max(76, width * .24));
+  const startX = -size * .17;
+  // The source artwork has a diagonal shaft from (163,166) to its tip at (29,281).
+  const uprightAngle = -Math.atan2(115, -134);
   const sparks = [];
+  const spine = [];
   let lastSample = -1;
   if (!keyArtwork.complete) await keyArtwork.decode().catch(() => {});
-  await playFrames(2100, progress => {
+  await playFrames(2130, progress => {
     ctx.clearRect(0, 0, width, height);
     const flight = Math.min(1, progress / .60);
-    const ease = 1 - (1 - flight) ** 2;
+    const ease = 1 - (1 - flight) ** 1.65;
     const insertion = Math.min(1, Math.max(0, (progress - .60) / .14));
     const turn = Math.min(1, Math.max(0, (progress - .74) / .20));
-    const x = mix(source.x, slot.x, ease) + insertion * size * .19;
-    const y = mix(source.y, slot.y, ease) - Math.sin(flight * Math.PI) * Math.min(48, width * .09);
-    const angle = mix(-1.88, -Math.PI * .75, flight);
-    const sample = Math.floor(progress * 95);
-    if (sample !== lastSample && flight < 1) {
-      sparks.push({x, y, time: progress});
+    const x = startX + (slot.x - startX) * ease + insertion * size * .18;
+    const tail = x - size * (.78 - insertion * .09);
+    const sample = Math.floor(progress * 125);
+    if (sample !== lastSample && flight < 1 && tail > -20) {
+      spine.push({x: tail, time: progress});
+      for (let i = 0; i < 4; i++) {
+        sparks.push({
+          x: tail - Math.random() * 12,
+          y: slot.y + (Math.random() - .5) * 13,
+          dy: (Math.random() - .5) * 100,
+          size: .8 + Math.random() * 1.65,
+          time: progress
+        });
+      }
       lastSample = sample;
     }
-    while (sparks.length && sparks[0].time < progress - .17) sparks.shift();
+    while (spine.length && spine[0].time < progress - .17) spine.shift();
+    while (sparks.length && sparks[0].time < progress - .24) sparks.shift();
     ctx.save();
-    ctx.shadowColor = '#f5ae72';
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = '#fff0b4';
-    for (const [i, spark] of sparks.entries()) {
-      const age = (progress - spark.time) / .17;
-      ctx.globalAlpha = (1 - age) ** 2;
+    ctx.shadowColor = '#ffab76';
+    ctx.shadowBlur = 7;
+    for (let i = 1; i < spine.length; i++) {
+      const a = spine[i - 1];
+      const b = spine[i];
+      const age = (progress - b.time) / .17;
+      ctx.strokeStyle = '#ffe8ab';
+      ctx.globalAlpha = (1 - age) ** 1.4 * .76;
+      ctx.lineWidth = 1 + (1 - age) * 3;
       ctx.beginPath();
-      ctx.arc(spark.x - age * 12, spark.y + Math.sin(i * 2) * age * 13, 1 + i / sparks.length * 2, 0, Math.PI * 2);
+      ctx.moveTo(a.x, slot.y);
+      ctx.lineTo(b.x, slot.y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = '#fff1c4';
+    for (const spark of sparks) {
+      const age = (progress - spark.time) / .24;
+      ctx.globalAlpha = (1 - age) ** 1.6;
+      const radius = Math.max(.35, spark.size * (1 - age * .67));
+      ctx.beginPath();
+      ctx.arc(spark.x - age * 48, spark.y + spark.dy * age, radius, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -468,24 +492,23 @@ async function guideKey(dust) {
     if (keyArtwork.naturalWidth && progress < .99) {
       ctx.save();
       ctx.beginPath();
-      // Hide the inserted shaft behind the lock face.
-      const right = insertion ? slot.x : width;
-      ctx.rect(0, 0, right, height);
+      ctx.rect(0, 0, insertion ? slot.x : width, height);
       ctx.clip();
-      ctx.translate(x, y);
-      ctx.scale(1, 1 - .69 * Math.sin(turn * Math.PI));
-      ctx.rotate(angle);
+      ctx.translate(x, slot.y);
+      // Flip after aligning the shaft so that the bit stays below it. Flatten around the shaft to turn.
+      ctx.scale(1 - insertion * .12, -(.24 + .76 * Math.cos(turn * Math.PI * .42)));
+      ctx.rotate(uprightAngle);
       ctx.globalAlpha = Math.min(1, (1 - progress) / .075);
       ctx.shadowColor = '#ffd18c';
       ctx.shadowBlur = 9;
-      ctx.drawImage(keyArtwork, -.125 * size, -.77 * size, size, size);
+      ctx.drawImage(keyArtwork, -29 / 350 * size, -281 / 350 * size, size, size);
       ctx.restore();
     }
     if (turn > 0) {
       ctx.save();
-      ctx.globalAlpha = (1 - turn) * .82;
-      ctx.fillStyle = '#ffdeb0';
-      for (let i = 0; i < 16; i++) {
+      ctx.globalAlpha = (1 - turn) * .86;
+      ctx.fillStyle = '#ffe5b7';
+      for (let i = 0; i < 18; i++) {
         const angle = i * 2.399 - turn * 3;
         const radius = 5 + turn * (28 + i % 4 * 8);
         ctx.fillRect(slot.x + Math.cos(angle) * radius, slot.y + Math.sin(angle) * radius, 2, 2);
@@ -532,7 +555,53 @@ function createRefractionField(rect, center, scale) {
   };
 }
 
-async function bendSpace(scene) {
+function paintVortexStreams(dust, center, progress) {
+  if (!dust) return;
+  const {context: ctx, width, height} = dust;
+  ctx.clearRect(0, 0, width, height);
+  const extent = Math.hypot(width, height) * .66;
+  const throat = Math.max(19, Math.min(width, height) * .065);
+  const count = width > 700 ? 75 : 53;
+  const visibility = Math.min(1, progress * 4.3) * (1 - progress * .25);
+  const colors = ['255, 149, 203', '255, 207, 231', '225, 77, 155', '255, 241, 245'];
+  ctx.save();
+  ctx.globalCompositeOperation = 'screen';
+  ctx.lineCap = 'round';
+  for (let i = 0; i < count; i++) {
+    const phase = (i * .61803399 + progress * (.73 + (i % 5) * .05)) % 1;
+    const end = throat + extent * (1 - phase) ** 1.58;
+    const tail = Math.min(extent * 1.3, end + extent * (.13 + (i % 9) * .034));
+    const sweep = i * 2.399963 - progress * 1.37;
+    const pitch = 1.18 + .36 * Math.sin(i * 1.9);
+    const angleAt = r => sweep + Math.log(r / extent) * pitch;
+    const tailAngle = angleAt(tail);
+    const endAngle = angleAt(end);
+    const color = colors[i % colors.length];
+    const gradient = ctx.createLinearGradient(
+      center.x + Math.cos(tailAngle) * tail, center.y + Math.sin(tailAngle) * tail,
+      center.x + Math.cos(endAngle) * end, center.y + Math.sin(endAngle) * end
+    );
+    const opacity = visibility * Math.min(1, phase * 8, (1 - phase) * 10);
+    gradient.addColorStop(0, `rgba(${color},0)`);
+    gradient.addColorStop(.63, `rgba(${color},${opacity * .35})`);
+    gradient.addColorStop(1, `rgba(${color},${opacity * .85})`);
+    ctx.strokeStyle = gradient;
+    ctx.lineWidth = (i % 7 === 0 ? 1.7 : .62) * (1.23 - phase * .3);
+    ctx.beginPath();
+    for (let point = 0; point <= 13; point++) {
+      const radius = tail + (end - tail) * point / 13;
+      const angle = angleAt(radius);
+      const x = center.x + Math.cos(angle) * radius;
+      const y = center.y + Math.sin(angle) * radius;
+      if (point === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+async function bendSpace(scene, dust) {
   const warp = document.getElementById('warp-strength');
   const map = document.getElementById('refraction-map');
   const duration = 1540;
@@ -548,6 +617,7 @@ async function bendSpace(scene) {
   let previousFrame = -1;
   scene.classList.add('warping');
   await playFrames(duration, progress => {
+    paintVortexStreams(dust, center, progress);
     const frame = Math.floor(progress * 30);
     if (frame === previousFrame) return;
     previousFrame = frame;
@@ -627,7 +697,7 @@ export async function openDoor(destination = appPath) {
       const opened = untilAnimation(scene.querySelector('.leaf.right'), 'swingRight', 940);
       scene.classList.add('opening');
       await opened;
-      await bendSpace(scene);
+      await bendSpace(scene, dust);
     } catch {
       // Keep navigation available when an optional animation API fails.
     }
