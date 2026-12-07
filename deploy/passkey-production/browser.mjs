@@ -382,7 +382,7 @@ async function dissolveBindings(dust) {
   if (dust) {
     const {context: ctx, canvas, width, height} = dust;
     const particles = bindingParticles(layers, canvas.getBoundingClientRect());
-    await playFrames(1060, progress => {
+    await playFrames(1320, progress => {
       for (const [layer] of layers) layer.style.setProperty('--dissolve', `${Math.min(108, progress / .52 * 108)}%`);
       ctx.clearRect(0, 0, width, height);
       ctx.save();
@@ -437,12 +437,12 @@ async function guideKey(dust) {
   const sparks = [];
   let lastSample = -1;
   if (!keyArtwork.complete) await keyArtwork.decode().catch(() => {});
-  await playFrames(1830, progress => {
+  await playFrames(2100, progress => {
     ctx.clearRect(0, 0, width, height);
-    const flight = Math.min(1, progress / .65);
+    const flight = Math.min(1, progress / .60);
     const ease = 1 - (1 - flight) ** 2;
-    const insertion = Math.min(1, Math.max(0, (progress - .65) / .13));
-    const turn = Math.min(1, Math.max(0, (progress - .78) / .15));
+    const insertion = Math.min(1, Math.max(0, (progress - .60) / .14));
+    const turn = Math.min(1, Math.max(0, (progress - .74) / .20));
     const x = mix(source.x, slot.x, ease) + insertion * size * .19;
     const y = mix(source.y, slot.y, ease) - Math.sin(flight * Math.PI) * Math.min(48, width * .09);
     const angle = mix(-1.88, -Math.PI * .75, flight);
