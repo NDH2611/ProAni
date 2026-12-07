@@ -9,6 +9,7 @@ Website cá nhân hai tài khoản, gồm tranh, nhật ký, album và giọng n
 ## Bản v1.0.2
 
 - **Đăng nhập cổng:** Trang Home mở Full Security trực tiếp. Chọn tài khoản rồi xác thực bằng Passkey. Trình duyệt đã tin cậy có thể dùng Authenticator, còn trình duyệt mới có thể dùng mã khôi phục một lần hoặc mở Quick Access để duyệt QR từ thiết bị đã đăng nhập. Nếu chưa có Passkey hay mã khôi phục, quản trị viên cấp lại thông tin đăng ký bằng công cụ cục bộ. Đăng ký Passkey dùng mã riêng của tài khoản. Ứng dụng vẫn yêu cầu phiên đăng nhập, CSRF và đồng ý chia sẻ.
+- **Cấp lại mã khôi phục:** Nếu mất mã đã lưu, quản trị viên dừng Home bằng `deploy/proani.ps1 -Action Stop`, rồi chạy `deploy/passkey-admin.ps1 -Action Recovery -Account huong` (hoặc `hoa`) và xác nhận `RECOVERY`. Thao tác thay bộ mã khôi phục của đúng tài khoản. Google Authenticator, Passkey và dữ liệu ứng dụng được giữ nguyên. Lưu mã mới riêng tư, khởi động lại Home và nhập một mã 32 ký tự ở Full Security.
 - **Ảnh và voice:** File mới được mã hóa vào vùng tạm và chỉ hiện sau khi ghi đủ nội dung lẫn metadata. Nếu một ảnh hoặc bản ghi cũ bị mất metadata, gửi lại đúng file để hệ thống kiểm tra và khôi phục metadata từ bản mã còn nguyên. Lỗi lưu kho trả thông báo rõ hơn và ghi mã chẩn đoán vào log container web.
 - **Home:** Sau khi checkout, chạy `deploy/proani.ps1 -Action Start` để dựng lại cả gateway và web. Giữ nguyên hostname và Cloudflare Worker hiện có.
 

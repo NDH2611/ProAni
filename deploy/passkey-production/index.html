@@ -250,8 +250,9 @@ main button.text-activated::after{animation:buttonSparkle .52s ease both}
 </details>
 <button id="auth" type="button" hidden>Xác thực Passkey</button>
 <section id="totp" hidden>
-<label for="otp" id="otp-label">Mã Authenticator 6 số</label>
-<input id="otp" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" spellcheck="false">
+<label for="otp" id="otp-label">Mã khôi phục dùng một lần</label>
+<p id="otp-hint" class="note">Dùng mã khôi phục 32 ký tự do quản trị viên cấp.</p>
+<input id="otp" type="text" inputmode="numeric" maxlength="32" autocomplete="off" spellcheck="false" aria-describedby="otp-hint">
 <button id="verifyOtp" type="button">Xác thực mã</button>
 <button class="mode-button" id="mode-otp" type="button" aria-pressed="false">Dùng mã khôi phục</button>
 </section>

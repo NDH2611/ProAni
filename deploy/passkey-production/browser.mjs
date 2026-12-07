@@ -380,7 +380,7 @@ export async function openDoor(destination = appPath) {
 
 if (document.body.dataset.theme === 'full') {
   const $=id=>document.getElementById(id);const base='/ProAni/_passkey/';
-  async function post(path,data={}){const r=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json','x-proani-passkey':'1'},body:JSON.stringify(data),cache:'no-store',credentials:'same-origin'});if(!r.ok)throw Error('HTTP '+r.status);return r.json();}
+  async function post(path,data={}){const r=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json','x-proani-passkey':'1'},body:JSON.stringify(data),cache:'no-store',credentials:'same-origin'});if(!r.ok){const error=Error('HTTP '+r.status);error.status=r.status;throw error;}return r.json();}
   const enableQuick = new URLSearchParams(location.search).get('next') === 'quick-totp';
   async function proceed() {
     if (enableQuick) {
@@ -397,9 +397,12 @@ if (document.body.dataset.theme === 'full') {
     field.value='';
     field.type=recovery?'password':'text';
     field.inputMode=recovery?'text':'numeric';
-    field.maxLength=recovery?32:6;
+    field.maxLength=recovery?64:6;
     field.autocomplete=recovery?'off':'one-time-code';
     $('otp-label').textContent=recovery?'Mã khôi phục dùng một lần':'Mã Authenticator 6 số';
+    $('otp-hint').textContent=recovery
+      ? 'Dùng mã khôi phục gồm 32 ký tự từ 0–9 và a–f. Nếu đã lưu Passkey cho tài khoản này, bấm Xác thực Passkey.'
+      : 'Nhập 6 số đang hiển thị trong Google Authenticator.';
     $('mode-otp').textContent=recovery?'Dùng mã Authenticator':'Dùng mã khôi phục';
     $('mode-otp').setAttribute('aria-pressed',String(recovery));
   }
@@ -423,7 +426,26 @@ if (document.body.dataset.theme === 'full') {
   async function run(fn){const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);try{await fn();}catch(e){$('status').textContent='Không thực hiện được: '+e.message;}finally{buttons.forEach(b=>b.disabled=false);}}
   $('register').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseCreationOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const code=$('code').value.trim();$('code').value='';const o=await post('register/options',{code,account:account()});const c=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(o)});await post('register/verify',c.toJSON());await refresh();});
   $('auth').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseRequestOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const o=await post('auth/options',{account:account()});const c=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(o)});if((await post('auth/verify',c.toJSON())).ok!==true)throw Error('Xác thực không thành công');await proceed();});
-  $('verifyOtp').onclick=()=>run(async()=>{const code=$('otp').value.trim();$('otp').value='';if((await post('totp/verify',{code,account:account()})).ok!==true)throw Error('Xác thực không thành công');await proceed();});
+  $('verifyOtp').onclick=()=>run(async()=>{
+    const field=$('otp'), recovery=field.type==='password';
+    const raw=field.value.trim();
+    const code=recovery?raw.toLowerCase():raw;
+    if(recovery&&!/^[a-f0-9]{32}$/.test(code))throw Error(
+      /^\d{6}$/.test(code)
+        ? 'Đây là mã Authenticator 6 số. Trình duyệt này cần được tin cậy trước. Hãy dùng Passkey hoặc mã khôi phục 32 ký tự để đăng nhập.'
+        : 'Hãy nhập mã khôi phục một lần gồm 32 ký tự từ 0–9 và a–f.');
+    if(!recovery&&!/^\d{6}$/.test(code))throw Error('Hãy nhập đủ 6 số trong Google Authenticator.');
+    try{
+      await post('totp/verify',{code,account:account()});
+    }catch(error){
+      if(error.status===403)throw Error('Phiên đăng nhập hoặc quyền sử dụng mã đã hết. Hãy tải lại trang rồi thử lại.');
+      if(error.status===400)throw Error(recovery?'Mã khôi phục sai tài khoản hoặc đã được dùng.':'Mã không đúng, đã hết hạn hoặc đã dùng.');
+      if(error.status===429)throw Error('Đã nhập sai nhiều lần. Hãy chờ rồi thử lại.');
+      throw error;
+    }
+    field.value='';
+    await proceed();
+  });
   $('trust').onclick=()=>run(async()=>{await post('trust');location.assign('/ProAni/quick');});
   $('mode-otp').onclick=()=>{
     if(!browserTrusted)return;

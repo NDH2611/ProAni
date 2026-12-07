@@ -1,3 +1,4 @@
+import {createHash,randomBytes} from 'node:crypto';
 import {existsSync,mkdirSync} from 'node:fs';
 import {join} from 'node:path';
 import {newAccount,newTotp,readState,saveState,validateState} from './policy.mjs';
@@ -13,6 +14,17 @@ if(action==='Init'){
  const a=newAccount();if(state.accounts[account].totp)a.record.totp=state.accounts[account].totp;state.accounts[account]=a.record;saveState(file,state);console.log('New one-time enrollment code for '+account+' : '+a.code);console.log('Previous credential revoked; other account unchanged.');
 }else if(action==='Totp'||action==='TotpReset'){
  if(!['hoa','huong'].includes(account))throw Error('Invalid account');const state=readState(file);if(state.origin!==origin)throw Error('Origin changed');if(action==='Totp'&&state.accounts[account].totp){console.log('TOTP already configured for '+account+'; existing key retained.');process.exit(0);}if(action==='TotpReset'&&!state.accounts[account].totp)throw Error('TOTP not configured');const t=newTotp();state.accounts[account].totp=t.record;saveState(file,state);console.log('Account: '+account+'\nAuthenticator setup key (time based, SHA1, 6 digits, 30 seconds): '+t.secret+'\nSingle use recovery codes (store offline):\n'+t.codes.join('\n'));
+}else if(action==='Recovery'){
+ if(!['hoa','huong'].includes(account))throw Error('Invalid account');
+ const state=readState(file);
+ if(state.origin!==origin)throw Error('Origin changed');
+ const totp=state.accounts[account].totp;
+ if(!totp)throw Error('TOTP not configured for '+account);
+ const codes=Array.from({length:8},()=>randomBytes(16).toString('hex'));
+ totp.recovery=codes.map(code=>createHash('sha256').update(code).digest('hex'));
+ saveState(file,state);
+ console.log('New one-time recovery codes for '+account+'. Store privately. Previous recovery codes are revoked.');
+ console.log(codes.join('\n'));
 }else if(action==='Status'){
  const state=readState(file);if(state.origin!==origin)throw Error('Origin changed');for(const [u,a] of Object.entries(state.accounts))console.log(u+': '+(a.credential?'ENROLLED':'PENDING')+'; TOTP: '+(a.totp?(a.totp.lastStep>=0?'TESTED':'CONFIGURED'):'NOT CONFIGURED'));
 }else throw Error('Unknown action');
