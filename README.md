@@ -6,6 +6,12 @@
 
 Website cá nhân hai tài khoản, gồm tranh, nhật ký, album và giọng nói. Frontend HTML/CSS/JavaScript, PHP API, MariaDB, mã hóa Sodium; Docker Compose để vận hành server và cô lập database. Dữ liệu cá nhân không nằm trong Git.
 
+## Bản v1.0.3
+
+- Bốn nhánh xích vàng neo ổ khóa trái tim vào hai cánh cửa.
+- Sau khi xác thực, chìa đầu tim đỏ bay ra từ cổng tròn sát mép trái, cắm vào ổ và xoay. Xích rã trước khi cửa mở. Cảnh phía sau cửa xoáy vào tâm cổng rồi chuyển trang.
+- Gateway tiếp tục dùng mã Google Authenticator sáu số. Trình duyệt bật giảm chuyển động sẽ chuyển trang ngay sau khi xác thực. Xem [ghi chú v1.0.3](docs/releases/v1.0.3.md).
+
 ## Bản v1.0.2
 
 - **Đăng nhập:** Tại `/ProAni/_passkey/`, chọn **Hòa** hoặc **Hương**, nhập sáu số trong Google Authenticator và bấm **Xác thực mã**. Passkey, mã khôi phục, tin cậy trình duyệt, Quick Access và duyệt QR đã được gỡ khỏi Gateway. Ngày gặp, PIN và đồng ý chia sẻ trong ứng dụng tiếp tục áp dụng.
