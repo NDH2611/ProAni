@@ -23,7 +23,7 @@ const upstream=createServer((req,res)=>{
 const listen=server=>new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 await listen(upstream);
 const verified=new WeakSet();
-const gate=createGate(hashes,{host:'127.0.0.1',port:upstream.address().port,allowVerifiedSession:req=>verified.has(req)});
+const gate=createGate(null,{host:'127.0.0.1',port:upstream.address().port,allowVerifiedSession:req=>verified.has(req)});
 installPasskey(gate,{state,save:s=>{saved=s;},authorized,hashes,lib:{},markVerified:req=>verified.add(req),
   html:'full',js:'js',quick:{html:'quick',js:'quick-js'},now:()=>now});
 await listen(gate);
@@ -48,18 +48,18 @@ try {
   const page=await call('/ProAni/quick');
   assert.equal(page.status,200);
   assert.equal(page.headers['www-authenticate'],undefined);
-  assert.equal((await call(prefix)).status,401);
+  assert.equal((await call(prefix)).status,200);
   assert.equal((await call('/ProAni/api/v1/books/diary')).status,401);
   assert.equal((await call(quick+'bootstrap',{body:{},at:'https://other.example'})).status,403);
   const pending=(await call(quick+'bootstrap',{body:{}})).cookie;
   assert.equal((await call(quick+'totp',{cookies:pending,body:{code:code()}})).status,403);
   assert.equal((await call(quick+'approve',{cookies:pending,body:{}})).status,403);
-  assert.equal((await call('/ProAni/',{cookies:pending})).status,401);
+  assert.equal((await call('/ProAni/',{cookies:pending})).status,302);
   assert.equal(seen,0);
   console.log('PASS Quick public page is separate from Full Security and private upstream');
 
   const fullPending=(await call(prefix,{auth:basic})).cookie;
-  const full=(await call(prefix+'totp/verify',{auth:basic,cookies:fullPending,body:{code:code()}})).cookie;
+  const full=(await call(prefix+'totp/verify',{auth:basic,cookies:fullPending,body:{account:'hoa',code:totp.codes[0]}})).cookie;
   assert.ok(full);
   const trust=(await call(prefix+'trust',{auth:basic,cookies:full,body:{}})).cookie;
   assert.ok(trust);
@@ -70,10 +70,10 @@ try {
   assert.notEqual(fast,pending);
   assert.equal(saved.accounts.hoa.totp.lastStep,Math.floor(now/30000));
   assert.equal((await call('/ProAni/',{cookies:fast+'; '+trust})).status,200);
-  assert.equal((await call(prefix,{cookies:fast})).status,401);
+  assert.equal((await call(prefix+'status',{cookies:fast,body:{}})).status,403);
   assert.equal((await call(quick+'approve',{cookies:fast,body:{}})).status,403);
   assert.equal((await call(quick+'logout',{cookies:fast,body:{}})).status,200);
-  assert.equal((await call('/ProAni/',{cookies:fast})).status,401);
+  assert.equal((await call('/ProAni/',{cookies:fast})).status,302);
   const second=(await call(quick+'bootstrap',{body:{}})).cookie;
   assert.equal((await call(quick+'totp',{cookies:second+'; '+trust,body:{code:code()}})).status,400);
   assert.equal((await call(quick+'forget',{cookies:second+'; '+trust,body:{}})).status,200);

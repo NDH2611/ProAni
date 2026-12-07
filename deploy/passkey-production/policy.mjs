@@ -24,13 +24,13 @@ export function readState(path){return validateState(JSON.parse(readFileSync(pat
 export function saveState(path,state){validateState(state);const temp=path+'.'+token()+'.tmp';try{writeFileSync(temp,JSON.stringify(state),{mode:0o600,flag:'wx'});renameSync(temp,path);}finally{try{unlinkSync(temp)}catch{}}}
 const prefix='/ProAni/_passkey/';
 const cname='__Host-proani-pk', quickCookie='__Host-proani-quick', trustCookie='__Host-proani-trust';
-const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-6rYmqY5hQHd/CO4pJ+lwMQTj6XzlXBr8qXIOho6ueFM='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
+const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-fs5I8nkEPu/RsH2+FsnnFZciPGk+2JE9JFnS/Jy2uhI=' 'sha256-6rYmqY5hQHd/CO4pJ+lwMQTj6XzlXBr8qXIOho6ueFM='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 function send(res,status,data,type='application/json',extra={}){res.writeHead(status,{...h,'content-type':type,...extra});res.end(type==='application/json'?JSON.stringify(data):data);}
 function cookie(req,cname){const vals=String(req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(cname+'='));return vals.length===1&&hex.test(vals[0].slice(cname.length+1))?vals[0].slice(cname.length+1):null;}
 const setCookie=(name,id,age='')=>`${name}=${id}; Path=/; Secure; HttpOnly; SameSite=Strict${age}`;
 const clearCookie=name=>setCookie(name,'','; Max-Age=0');
 async function body(req){let len=0;const chunks=[];for await(const c of req){len+=c.length;if(len>65536)throw Error('Too large');chunks.push(c);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
-export function installPasskey(server,{state,save,lib,authorized,hashes,html,js,quick,markVerified,now=Date.now}){
+export function installPasskey(server,{state,save,lib,html,js,quick,markVerified,now=Date.now}){
  validateState(state);
  const origin=state.origin,rpID=new URL(origin).hostname;
  const original=server.listeners('request')[0];
@@ -80,24 +80,16 @@ export function installPasskey(server,{state,save,lib,authorized,hashes,html,js,
     const a=state.accounts[u];
     if(!a.totp||typeof input.code!=='string'||!/^([0-9]{6}|[a-f0-9]{32})$/.test(input.code))throw Error('Invalid factor');
     const next=structuredClone(state),t=next.accounts[u].totp,stamp=now();t.attempts=t.attempts.filter(x=>x>stamp-300000);
-    if(t.attempts.length>=5)return send(res,429,{ok:false});
-    t.attempts.push(stamp);let valid=false;
-    if(input.code.length===6){const step=Math.floor(stamp/30000);for(const k of [step,step-1,step+1])if(k>=0&&k>t.lastStep&&timingSafeEqual(Buffer.from(totpAt(t.secret,k)),Buffer.from(input.code))){t.lastStep=k;valid=true;break;}}
-    else{const hash=sha(input.code),i=t.recovery.findIndex(x=>timingSafeEqual(Buffer.from(x,'hex'),Buffer.from(hash,'hex')));if(i>=0){t.recovery.splice(i,1);valid=true;}}
+    let valid=false;
+    if(input.code.length===6){if(t.attempts.length>=5)return send(res,429,{ok:false});t.attempts.push(stamp);const step=Math.floor(stamp/30000);for(const k of [step,step-1,step+1])if(k>=0&&k>t.lastStep&&timingSafeEqual(Buffer.from(totpAt(t.secret,k)),Buffer.from(input.code))){t.lastStep=k;valid=true;break;}}
+    else{const hash=sha(input.code),i=t.recovery.findIndex(x=>timingSafeEqual(Buffer.from(x,'hex'),Buffer.from(hash,'hex')));if(i<0)throw Error('Factor denied');t.recovery.splice(i,1);valid=true;}
     if(valid)t.attempts=[];save(next);state=next;if(!valid)throw Error('Factor denied');
     return grant(s,'totp',res,until,u);
  }
  server.on('request',async(req,res)=>{
-  const hasBasic=authorized(req.headers.authorization,hashes);
-  const u=hasBasic?Buffer.from(req.headers.authorization.slice(6),'base64').toString('utf8').split(':')[0]:null;
-  if(req.headers.host!==rpID){
-   if(!hasBasic)return original(req,res);
-   if(['localhost:18081','127.0.0.1:18081'].includes(req.headers.host)&&['GET','HEAD'].includes(req.method))return send(res,302,'','text/plain',{location:origin+prefix});
-   return send(res,403,{ok:false});
-  }
+  if(req.headers.host!==rpID)return send(res,401,{ok:false});
   let url;try{if(!req.url.startsWith('/')||req.url.startsWith('//')||req.url.includes('\\'))throw Error();url=new URL(req.url,origin);if(url.origin!==origin)throw Error();}catch{return send(res,400,{ok:false});}
-  const full=active(cookie(req,cname),'full');
-  const fullSession=full&&(!hasBasic||full.u===u)?full:null;
+  const fullSession=active(cookie(req,cname),'full');
   const fast=active(cookie(req,quickCookie),'quick');
   const route=url.pathname;
   if(quick&&[quickPage,approvePage].includes(route)){
@@ -108,15 +100,11 @@ export function installPasskey(server,{state,save,lib,authorized,hashes,html,js,
   if(quick&&req.method==='GET'&&route===quickAPI+'browser.mjs')return send(res,200,quick.js,'text/javascript; charset=utf-8');
 
   if(!route.startsWith(prefix)){
-   if(fast?.authenticated&&quick&&markVerified&&!(hasBasic&&fullSession?.authenticated&&fullSession.u!==fast.u)){
-    markVerified(req);
-   }else{
-    if(!hasBasic)return original(req,res);
-    if(!fullSession?.authenticated){
-     if(['GET','HEAD'].includes(req.method)&&!route.startsWith('/ProAni/api/'))return send(res,302,'','text/plain',{location:prefix});
-     return send(res,403,{ok:false});
-    }
+   if(!(fullSession?.authenticated||fast?.authenticated)||!markVerified){
+    if(!route.startsWith('/ProAni/api/')&&['GET','HEAD'].includes(req.method))return send(res,302,'','text/plain',{location:prefix});
+    return send(res,401,{ok:false});
    }
+   markVerified(req);
    if(req.headers.cookie){
     const privateNames=[cname,quickCookie,trustCookie];
     req.headers.cookie=req.headers.cookie.split(';').map(x=>x.trim()).filter(x=>!privateNames.some(name=>x.startsWith(name+'='))).join('; ');
@@ -125,10 +113,9 @@ export function installPasskey(server,{state,save,lib,authorized,hashes,html,js,
   }
 
   const isQuick=!!quick&&route.startsWith(quickAPI);
-  if(!isQuick&&!hasBasic)return original(req,res);
   if(!isQuick&&req.method==='GET'&&route===prefix){
    try{
-    const s=fullSession||make(u,'full');
+    const s=fullSession||make(null,'full');
     return send(res,200,html,'text/html; charset=utf-8',{'set-cookie':setCookie(cname,s.id)});
    }catch{return send(res,429,{ok:false});}
   }
@@ -176,30 +163,42 @@ export function installPasskey(server,{state,save,lib,authorized,hashes,html,js,
   if(busy)return send(res,429,{ok:false});
   busy=true;
   try{
-   const a=state.accounts[u];let options,r;
+   const trust=trustedBrowser(req);
+   const challengeResponse=action==='register/verify'||action==='auth/verify';
+   const u=s.authenticated||challengeResponse?s.u:input.account;
+   const a=accounts.includes(u)?state.accounts[u]:null;
+   let options,r;
    switch(action){
-   case 'status':return send(res,200,{ok:true,enrolled:!!a.credential,authenticated:s.authenticated,totp:!!a.totp});
+   case 'status':return send(res,200,{ok:true,authenticated:s.authenticated,totp:!!state.accounts[s.authenticated?s.u:trust?.u]?.totp,trusted:!!trust});
    case 'logout':
     sessions.delete(s.id);
     if(fast)sessions.delete(fast.id);
     return send(res,200,{ok:true},'application/json',{'set-cookie':[clearCookie(cname),clearCookie(quickCookie)]});
    case 'trust':
-    if(!s.authenticated||!a.totp)return send(res,403,{ok:false});
+    if(!s.authenticated||!a?.totp)return send(res,403,{ok:false});
     return remember(req,u,res);
-   case 'totp/verify':return verifyTotp(s,u,input,res);
+   case 'totp/verify': {
+    if(s.authenticated||typeof input.code!=='string')return send(res,403,{ok:false});
+    if(/^\d{6}$/.test(input.code)){
+     if(!trust)return send(res,403,{ok:false});
+     return verifyTotp(s,trust.u,input,res,trust.expires);
+    }
+    if(!a?.totp||!/^[a-f0-9]{32}$/.test(input.code))return send(res,403,{ok:false});
+    return verifyTotp(s,u,input,res);
+   }
    case 'register/options':
-    if(a.credential||typeof input.code!=='string'||!hex.test(input.code)||!timingSafeEqual(Buffer.from(sha(input.code),'hex'),Buffer.from(a.enrollment,'hex')))throw Error('Enrollment denied');
+    if(s.authenticated||!a||a.credential||typeof input.code!=='string'||!hex.test(input.code)||!timingSafeEqual(Buffer.from(sha(input.code),'hex'),Buffer.from(a.enrollment,'hex')))throw Error('Enrollment denied');
     options=await lib.generateRegistrationOptions({rpName:'ProAni',rpID,userID:Buffer.from(a.userID,'base64url'),userName:u,attestationType:'none',authenticatorSelection:{residentKey:'required',userVerification:'required'}});
-    s.pending={kind:'reg',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
+    s.u=u;s.pending={kind:'reg',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
    case 'register/verify':
-    if(a.credential)throw Error('Already enrolled');r=await lib.verifyRegistrationResponse({response:input,expectedChallenge:take(s,'reg'),expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true});
+    if(s.authenticated||!a||a.credential)throw Error('Already enrolled');r=await lib.verifyRegistrationResponse({response:input,expectedChallenge:take(s,'reg'),expectedOrigin:origin,expectedRPID:rpID,requireUserVerification:true});
     if(!r.verified||!r.registrationInfo?.credential)throw Error('Registration denied');const c=r.registrationInfo.credential;
     {const next=structuredClone(state);next.accounts[u].credential={id:c.id,publicKey:Buffer.from(c.publicKey).toString('base64url'),counter:c.counter};next.accounts[u].enrollment=null;save(next);state=next;}
     return send(res,200,{ok:true}); // separate assertion required before entering app
    case 'auth/options':
-    if(!a.credential)throw Error('Not enrolled');options=await lib.generateAuthenticationOptions({rpID,allowCredentials:[{id:a.credential.id}],userVerification:'required'});s.pending={kind:'auth',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
+    if(s.authenticated||!a?.credential)throw Error('Not enrolled');options=await lib.generateAuthenticationOptions({rpID,allowCredentials:[{id:a.credential.id}],userVerification:'required'});s.u=u;s.pending={kind:'auth',challenge:options.challenge,expires:now()+120000};return send(res,200,options);
    case 'auth/verify':
-    if(!a.credential||input.id!==a.credential.id)throw Error('Credential mismatch');r=await lib.verifyAuthenticationResponse({response:input,expectedChallenge:take(s,'auth'),expectedOrigin:origin,expectedRPID:rpID,credential:{...a.credential,publicKey:Buffer.from(a.credential.publicKey,'base64url')},requireUserVerification:true});
+    if(s.authenticated||!a?.credential||input.id!==a.credential.id)throw Error('Credential mismatch');r=await lib.verifyAuthenticationResponse({response:input,expectedChallenge:take(s,'auth'),expectedOrigin:origin,expectedRPID:rpID,credential:{...a.credential,publicKey:Buffer.from(a.credential.publicKey,'base64url')},requireUserVerification:true});
     if(!r.verified)throw Error('Assertion denied');{const next=structuredClone(state);next.accounts[u].credential.counter=r.authenticationInfo.newCounter;save(next);state=next;}
     // Rotate session ID after authentication; a replay with old ID is rejected.
     return grant(s,'passkey',res);

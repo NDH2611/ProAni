@@ -6,7 +6,13 @@
 
 Website cá nhân hai tài khoản, gồm tranh, nhật ký, album và giọng nói. Frontend HTML/CSS/JavaScript, PHP API, MariaDB, mã hóa Sodium; Docker Compose để vận hành server và cô lập database. Dữ liệu cá nhân không nằm trong Git.
 
-## Bản v1.0.1
+## Bản v1.0.2
+
+- **Đăng nhập cổng:** Trang Home mở Full Security trực tiếp. Chọn tài khoản rồi xác thực bằng Passkey. Trình duyệt đã tin cậy có thể dùng Authenticator, còn trình duyệt mới có thể dùng mã khôi phục một lần hoặc mở Quick Access để duyệt QR từ thiết bị đã đăng nhập. Nếu chưa có Passkey hay mã khôi phục, quản trị viên cấp lại thông tin đăng ký bằng công cụ cục bộ. Đăng ký Passkey dùng mã riêng của tài khoản. Ứng dụng vẫn yêu cầu phiên đăng nhập, CSRF và đồng ý chia sẻ.
+- **Ảnh và voice:** File mới được mã hóa vào vùng tạm và chỉ hiện sau khi ghi đủ nội dung lẫn metadata. Nếu một ảnh hoặc bản ghi cũ bị mất metadata, gửi lại đúng file để hệ thống kiểm tra và khôi phục metadata từ bản mã còn nguyên. Lỗi lưu kho trả thông báo rõ hơn và ghi mã chẩn đoán vào log container web.
+- **Home:** Sau khi checkout, chạy `deploy/proani.ps1 -Action Start` để dựng lại cả gateway và web. Giữ nguyên hostname và Cloudflare Worker hiện có.
+
+## Bản v1.0.1 (lịch sử)
 
 - **Full Security** ở `/ProAni/_passkey/` dùng Gateway Password và Passkey hoặc Google Authenticator. Mã Authenticator 6 số hiển thị khi nhập. Chế độ mã khôi phục che ký tự.
 - **Quick Access** ở `/ProAni/quick` mở bằng QR được duyệt trên thiết bị đã đăng nhập, hoặc bằng Google Authenticator sau khi tin cậy trình duyệt. Để thiết lập, chọn **Bật Google Authenticator** và xác thực Full Security một lần. Quyền tin cậy có hiệu lực tối đa 7 ngày, hết hiệu lực khi Gateway khởi động lại hoặc khi chọn quên trình duyệt.

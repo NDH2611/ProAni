@@ -46,3 +46,82 @@ function mediaDecrypt($in,$out,string $key,int $size,?string $expectedHash=null)
     if(fread($in,1)!=='')throw new RuntimeException('Trailing media data');
     if($hash!==null&&!hash_equals($expectedHash,hash_final($hash)))throw new RuntimeException('Media identity mismatch');
 }
+
+/** Publish a validated upload under the same store lock used by media maintenance. */
+function mediaSaveUpload(array $config, string $path, string $mime, int $size, string $id): ?bool {
+    if (!preg_match('/^[a-f0-9]{64}$/D', $id) || !mediaMetadataValid(['mime'=>$mime,'size'=>$size])) {
+        throw new InvalidArgumentException('Invalid validated media');
+    }
+    $lock = $in = $out = null;
+    $root = $config['dir'].'/'.$id;
+    $target = $root.'.bin';
+    $meta = $root.'.json';
+    $staging = $root.'.part';
+    $metaStaging = $root.'.json.part';
+    $wroteBinary = $wroteStaging = $wroteMetaStaging = $committed = false;
+    $stage = 'LOCK';
+    try {
+        $lock = mediaLock($config);
+        $stage = 'CHECK';
+        clearstatcache();
+        if (mediaMeta($config, $id) !== null) return true;
+        if (is_link($target) || is_link($meta) || is_link($staging) || is_link($metaStaging) ||
+            file_exists($meta) || file_exists($staging) || file_exists($metaStaging)) {
+            throw new RuntimeException('Incomplete media object');
+        }
+
+        $existingBinary = is_file($target);
+        if (!mediaFits($config, $existingBinary ? 0 : $size)) return null;
+        if ($existingBinary) {
+            // Recover metadata only when the complete ciphertext authenticates
+            // and decrypts to the exact same bytes as the validated upload.
+            $stage = 'RECOVER';
+            $in = fopen($target,'rb');
+            if (!$in) throw new RuntimeException('Cannot read the existing object');
+            mediaDecrypt($in,null,$config['key'],$size,$id);
+            fclose($in);
+            $in = null;
+        } else {
+            $stage = 'ENCRYPT';
+            $in = fopen($path,'rb');
+            $out = fopen($staging,'xb');
+            $wroteStaging = is_resource($out);
+            if (!$in || !$out) throw new RuntimeException('Cannot open media streams');
+            mediaEncrypt($in,$out,$config['key'],$size);
+            if (!fflush($out)) throw new RuntimeException('Cannot flush encrypted media');
+            fclose($out);
+            $out = null;
+            fclose($in);
+            $in = null;
+        }
+
+        $stage = 'METADATA';
+        $out = fopen($metaStaging,'xb');
+        $wroteMetaStaging = is_resource($out);
+        if (!$out) throw new RuntimeException('Cannot stage metadata');
+        mediaWrite($out,json_encode(['mime'=>$mime,'size'=>$size],JSON_THROW_ON_ERROR));
+        if (!fflush($out)) throw new RuntimeException('Cannot flush metadata');
+        fclose($out);
+        $out = null;
+        if (!$existingBinary) {
+            $stage = 'PUBLISH_BINARY';
+            if (!rename($staging,$target)) throw new RuntimeException('Cannot publish encrypted media');
+            $wroteBinary = true;
+            $wroteStaging = false;
+        }
+        $stage = 'PUBLISH_METADATA';
+        if (!rename($metaStaging,$meta)) throw new RuntimeException('Cannot publish metadata');
+        $wroteMetaStaging = false;
+        $committed = true;
+        return $existingBinary;
+    } catch (Throwable $exception) {
+        throw new RuntimeException('MEDIA_UPLOAD_'.$stage,0,$exception);
+    } finally {
+        if (is_resource($in)) fclose($in);
+        if (is_resource($out)) fclose($out);
+        if ($wroteStaging && !@unlink($staging)) error_log('[ProAni Media] MEDIA_UPLOAD_CLEANUP_STAGING');
+        if ($wroteMetaStaging && !@unlink($metaStaging)) error_log('[ProAni Media] MEDIA_UPLOAD_CLEANUP_METADATA');
+        if ($wroteBinary && !$committed && !@unlink($target)) error_log('[ProAni Media] MEDIA_UPLOAD_CLEANUP_BINARY');
+        if (is_resource($lock)) fclose($lock);
+    }
+}

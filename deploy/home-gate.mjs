@@ -28,7 +28,11 @@ function cleaned(h,request){
 function reply(res,status,extra={}){res.writeHead(status,{'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-robots-tag':'noindex, nofollow',...extra});res.end();}
 export function createGate(hashes,{host='web',port=80, allowVerifiedSession=()=>false}={}){
   const server=http.createServer({maxHeaderSize:16384,requestTimeout:180000,headersTimeout:10000,keepAliveTimeout:5000},(req,res)=>{
-    if(!authorized(req.headers.authorization,hashes)&&!allowVerifiedSession(req)){reply(res,401,{'www-authenticate':'Basic realm="ProAni private access", charset="UTF-8"','connection':'close'});return;}
+    if(!allowVerifiedSession(req)&&!(hashes&&authorized(req.headers.authorization,hashes))){
+      const extra={'connection':'close'};
+      if(hashes)extra['www-authenticate']='Basic realm="ProAni private access", charset="UTF-8"';
+      reply(res,401,extra);return;
+    }
     if(!['GET','HEAD','POST'].includes(req.method)){reply(res,405,{'allow':'GET, HEAD, POST'});return;}
     const h=req.headers.host||'';
     if(!/^(?:(?:localhost|127\.0\.0\.1)(?::\d{1,5})?|[a-z0-9-]+(?:\.[a-z0-9-]+)+\.ts\.net)$/i.test(h)){reply(res,400);return;}

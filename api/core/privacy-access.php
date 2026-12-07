@@ -9,7 +9,7 @@ function privacySharedIds(): array {
  return array_column($rows,'id');
 }
 function privacySharedStatus(array $state): bool {return privacySharedAllowed($state,privacySharedIds());}
-function requirePrivacyConsent(): void {
- $s=privacyStore(privacyPath(),mediaConfig()['key']);
+function requirePrivacyConsent(?string $mediaKey=null): void {
+ $s=privacyStore(privacyPath(),$mediaKey??mediaConfig()['key']);
  if(!privacySharedStatus($s))errorResponse('Both accounts must accept the current privacy notice before shared access',403);
 }

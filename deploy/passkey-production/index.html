@@ -189,6 +189,10 @@ main button.text-activated::after{animation:buttonSparkle .52s ease both}
 .layout.erasing main a::before,.layout.erasing main a::after{animation:none;opacity:0}
 
 .scene.warping .environment{z-index:2;mix-blend-mode:screen;filter:url(#portal-warp) brightness(1.65)}
+
+#gateway-account{font:inherit;color:inherit;background:#241c20;border:1px solid var(--metal);border-radius:5px;margin-left:.4em;padding:.22em .4em}
+#gateway-account-label{margin:6px 0 10px;text-align:center}
+#enroll summary{cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
 </style>
 </head>
 <body data-theme="full">
@@ -238,11 +242,12 @@ main button.text-activated::after{animation:buttonSparkle .52s ease both}
 <h1>Full Security</h1>
 <p>Xác thực bằng Passkey hoặc Authenticator để mở cửa ProAni.</p>
 <p id="status" role="status" aria-live="polite">Đang kiểm tra…</p>
-<section id="enroll" hidden>
+<label id="gateway-account-label">Tài khoản <select id="gateway-account"><option value="hoa">Hòa</option><option value="huong">Hương</option></select></label>
+<details id="enroll"><summary>Đăng ký Passkey bằng mã cấp riêng</summary>
 <label for="code">Mã đăng ký một lần</label>
 <input id="code" type="password" autocomplete="off">
 <button id="register" type="button">Đăng ký Passkey</button>
-</section>
+</details>
 <button id="auth" type="button" hidden>Xác thực Passkey</button>
 <section id="totp" hidden>
 <label for="otp" id="otp-label">Mã Authenticator 6 số</label>

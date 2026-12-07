@@ -2,7 +2,7 @@
 const ProAniMedia=(()=>{
  const ref=/^api\/v1\/media\/file\?id=[a-f0-9]{64}$/;
  function isRef(s){return typeof s==='string'&&ref.test(s);}
- function warning(e){return e.status===507?'Kho lưu trữ đã đạt hạn mức miễn phí hoặc thiếu chỗ trống. Không tải lên, không phát sinh phí.':e.status===413?'File vượt giới hạn tải lên của hệ thống.':e.status===415?'Định dạng file không được hỗ trợ.':'Không thể tải file. Dữ liệu cũ vẫn được giữ.';}
+ function warning(e){return e.status===507?'Kho lưu trữ đã đạt hạn mức miễn phí hoặc thiếu chỗ trống. Không tải lên, không phát sinh phí.':e.status===413?'File vượt giới hạn tải lên của hệ thống.':e.status===415?'Định dạng file không được hỗ trợ.':e.status===503?'Máy chủ chưa lưu được file vào kho riêng. Dữ liệu cũ vẫn được giữ.':'Không thể tải file. Dữ liệu cũ vẫn được giữ.';}
  async function upload(blob){
   if(!(blob instanceof Blob)||!blob.size)throw new Error('Empty file');
   const limit=blob.type.startsWith('image/')?50:100;if(blob.size>limit*1048576)throw Object.assign(new Error('File too large'),{status:413});
