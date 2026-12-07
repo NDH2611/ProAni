@@ -32,7 +32,22 @@ function mediaMetadataValid(mixed $m): bool {
 function mediaUsage(array $c): int { $n=0;foreach(new DirectoryIterator($c['dir']) as $f)if($f->isFile()&&!$f->isDot())$n+=$f->getSize();return $n; }
 function mediaCost(int $n): int {return $n+24+21*(int)ceil($n/MEDIA_CHUNK)+2048;}
 function mediaFits(array $c,int $n): bool { $cost=mediaCost($n);$free=disk_free_space($c['dir']);return $free!==false&&$cost<=max(0,$c['quota']-mediaUsage($c))&&$cost<=max(0,$free-1073741824); }
-function mediaLock(array $c){$f=fopen($c['dir'].'/.lock','c+b');if(!$f||!flock($f,LOCK_EX))throw new RuntimeException('Storage lock failed');return $f;}
+function mediaLock(array $c) {
+    // Docker provisions this lock on the container filesystem, outside the media bind mount.
+    $configured = getenv('PROANI_MEDIA_LOCK_FILE', true);
+    $localLock = $configured !== false && $configured !== '';
+    $path = $localLock ? $configured : $c['dir'].'/.lock';
+    if (is_link($path) || ($localLock && !is_file($path))) {
+        throw new RuntimeException('MEDIA_LOCK_OPEN');
+    }
+    $file = @fopen($path, $localLock ? 'r+b' : 'c+b');
+    if ($file === false) throw new RuntimeException('MEDIA_LOCK_OPEN');
+    if (!@flock($file, LOCK_EX)) {
+        fclose($file);
+        throw new RuntimeException('MEDIA_LOCK_ACQUIRE');
+    }
+    return $file;
+}
 function mediaWrite($out,string $v): void {if(fwrite($out,$v)!==strlen($v))throw new RuntimeException('Storage write failed');}
 function mediaRead($in,int $n): string { $s='';while(strlen($s)<$n&&!feof($in)){ $b=fread($in,$n-strlen($s));if($b===false||$b==='')break;$s.=$b;}if(strlen($s)!==$n)throw new RuntimeException('Truncated media');return $s; }
 function mediaEncrypt($in,$out,string $key,int $size): void {
@@ -47,7 +62,7 @@ function mediaDecrypt($in,$out,string $key,int $size,?string $expectedHash=null)
     if($hash!==null&&!hash_equals($expectedHash,hash_final($hash)))throw new RuntimeException('Media identity mismatch');
 }
 
-/** Publish a validated upload under the same store lock used by media maintenance. */
+/** Hold the media lock throughout validation of the store state and publication. */
 function mediaSaveUpload(array $config, string $path, string $mime, int $size, string $id): ?bool {
     if (!preg_match('/^[a-f0-9]{64}$/D', $id) || !mediaMetadataValid(['mime'=>$mime,'size'=>$size])) {
         throw new InvalidArgumentException('Invalid validated media');
@@ -115,7 +130,11 @@ function mediaSaveUpload(array $config, string $path, string $mime, int $size, s
         $committed = true;
         return $existingBinary;
     } catch (Throwable $exception) {
-        throw new RuntimeException('MEDIA_UPLOAD_'.$stage,0,$exception);
+        $code = 'MEDIA_UPLOAD_'.$stage;
+        if ($stage === 'LOCK' && in_array($exception->getMessage(), ['MEDIA_LOCK_OPEN', 'MEDIA_LOCK_ACQUIRE'], true)) {
+            $code .= $exception->getMessage() === 'MEDIA_LOCK_OPEN' ? '_OPEN' : '_ACQUIRE';
+        }
+        throw new RuntimeException($code,0,$exception);
     } finally {
         if (is_resource($in)) fclose($in);
         if (is_resource($out)) fclose($out);

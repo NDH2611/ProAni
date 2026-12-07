@@ -10,10 +10,31 @@ $d=sys_get_temp_dir().'/proani-test-'.bin2hex(random_bytes(8));mkdir($d);try{fil
 $store=sys_get_temp_dir().'/proani-publish-'.bin2hex(random_bytes(8));
 mkdir($store,0700);
 $input=$store.'/fixture';
+$legacyLock=$store.'/.lock';
+$containerLock=$store.'-container.lock';
+$previousLock=getenv('PROANI_MEDIA_LOCK_FILE', true);
 try {
     $cfg=['dir'=>$store,'key'=>$key,'quota'=>67108864];
+    putenv('PROANI_MEDIA_LOCK_FILE');
+    $lock=mediaLock($cfg);
+    check('Default runtime uses the media directory lock',is_file($legacyLock));
+    fclose($lock);
+    unlink($legacyLock);
+    mkdir($legacyLock);
+    putenv('PROANI_MEDIA_LOCK_FILE='.$containerLock);
+    $failed=false;
+    try { mediaSaveUpload($cfg,$input,'audio/wav',4,hash('sha256','test')); }
+    catch (RuntimeException $exception) { $failed=$exception->getMessage()==='MEDIA_UPLOAD_LOCK_OPEN'; }
+    check('Missing configured lock fails before staging',$failed&&!file_exists($containerLock));
+    touch($containerLock);
+    $lock=mediaLock($cfg);
+    $second=fopen($containerLock,'r+b');
+    check('Configured lock excludes another writer',!flock($second,LOCK_EX|LOCK_NB));
+    fclose($lock);
+    check('Configured lock releases after close',flock($second,LOCK_EX|LOCK_NB));
+    fclose($second);
     $png=base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aIu8AAAAASUVORK5CYII=');
-    $wav='RIFF'.pack('V',40).'WAVEfmt '.pack('VvvVVvv',16,1,1,8000,8000,1,8).'data'.pack('V',4)."\\x81\\x80\\x7f\\x80";
+    $wav='RIFF'.pack('V',40).'WAVEfmt '.pack('VvvVVvv',16,1,1,8000,8000,1,8).'data'.pack('V',4)."\x81\x80\x7f\x80";
     foreach (['image/png'=>$png,'audio/wav'=>$wav] as $mime=>$original) {
         file_put_contents($input,$original);
         $mediaId=hash('sha256',$original);
@@ -46,7 +67,11 @@ try {
     try { mediaSaveUpload($cfg,$input,'audio/wav',filesize($input)+200,$retryId); }
     catch (RuntimeException $exception) { $failed=$exception->getMessage()==='MEDIA_UPLOAD_ENCRYPT'; }
     check('Failed encryption leaves no published or staged object',$failed&&!glob($store.'/'.$retryId.'.*'));
+    check('Container uploads leave the legacy lock untouched',is_dir($legacyLock));
 } finally {
+    putenv($previousLock===false?'PROANI_MEDIA_LOCK_FILE':'PROANI_MEDIA_LOCK_FILE='.$previousLock);
+    if (is_dir($legacyLock)) rmdir($legacyLock);
+    if (is_file($containerLock)) unlink($containerLock);
     foreach (new FilesystemIterator($store) as $file) unlink($file->getPathname());
     rmdir($store);
 }
