@@ -14,6 +14,11 @@ try{
  r=await request('/ProAni/',{u:'hoa'});ok('Basic alone redirects before backend',()=>{assert.equal(r.status,302);assert.equal(seen,0);});
  r=await request('/ProAni/api/v1/books/diary',{u:'hoa'});ok('Basic alone cannot access API',()=>assert.equal(r.status,401));
  r=await request('/ProAni/',{hostname:'other.example.ts.net'});ok('wrong Host denied',()=>assert.equal(r.status,401));
+ for(const path of ['/ProAni/quick','/ProAni/quick/','/ProAni/quick-approve?ticket=old']){
+  const legacy=await request(path);
+  ok('Legacy link goes to the sign-in door '+path,()=>{assert.equal(legacy.status,302);assert.equal(legacy.headers.location,prefix);});
+ }
+ r=await request(prefix+'quick/approve',{body:{}});ok('Quick approval endpoint retired',()=>assert.equal(r.status,404));
  r=await request(prefix);const c=r.cookie;ok('secure independent session cookie',()=>assert.match(r.headers['set-cookie'][0],/Secure; HttpOnly; SameSite=Strict/));
  r=await request(prefix+'register/options',{cookie:c,body:{account:'hoa',code:b.code}});ok('wrong enrollment code denied',()=>assert.equal(r.status,400));
  r=await request(prefix+'register/options',{cookie:c,body:{account:'hoa',code:a.code},orig:'https://evil.example'});ok('wrong Origin denied',()=>assert.equal(r.status,403));

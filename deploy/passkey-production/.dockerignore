@@ -5,14 +5,4 @@
 !policy.mjs
 !index.html
 !browser.mjs
-!quick.mjs
-!quick.html
-!quick-browser.mjs
 !Dockerfile
-!vendor/
-vendor/*
-!vendor/LICENSE-qrcode-terminal
-!vendor/QRCode/
-vendor/QRCode/*
-!vendor/QRCode/*.js
-!vendor/QRCode/package.json

@@ -26,13 +26,9 @@ export default {
       });
     }
 
-    const { pathname } = new URL(request.url);
-    const isQuick = MODE === "home" && (pathname === "/quick" || pathname === "/quick/");
-    const destination = isQuick ? new URL("quick", target).href : target;
-
     return new Response(null, {
       status: 302,
-      headers: { ...headers, Location: destination }
+      headers: { ...headers, Location: target }
     });
   }
 };

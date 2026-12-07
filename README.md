@@ -8,10 +8,11 @@ Website cá nhân hai tài khoản, gồm tranh, nhật ký, album và giọng n
 
 ## Bản v1.0.2
 
-- **Đăng nhập cổng:** Trang Home mở Full Security trực tiếp. Chọn tài khoản rồi xác thực bằng Passkey. Trình duyệt đã tin cậy có thể dùng Authenticator, còn trình duyệt mới có thể dùng mã khôi phục một lần hoặc mở Quick Access để duyệt QR từ thiết bị đã đăng nhập. Nếu chưa có Passkey hay mã khôi phục, quản trị viên cấp lại thông tin đăng ký bằng công cụ cục bộ. Đăng ký Passkey dùng mã riêng của tài khoản. Ứng dụng vẫn yêu cầu phiên đăng nhập, CSRF và đồng ý chia sẻ.
-- **Cấp lại mã khôi phục:** Nếu mất mã đã lưu, quản trị viên dừng Home bằng `deploy/proani.ps1 -Action Stop`, rồi chạy `deploy/passkey-admin.ps1 -Action Recovery -Account huong` (hoặc `hoa`) và xác nhận `RECOVERY`. Thao tác thay bộ mã khôi phục của đúng tài khoản. Google Authenticator, Passkey và dữ liệu ứng dụng được giữ nguyên. Lưu mã mới riêng tư, khởi động lại Home và nhập một mã 32 ký tự ở Full Security.
-- **Ảnh và voice:** File mới được mã hóa vào vùng tạm và chỉ hiện sau khi ghi đủ nội dung lẫn metadata. Nếu một ảnh hoặc bản ghi cũ bị mất metadata, gửi lại đúng file để hệ thống kiểm tra và khôi phục metadata từ bản mã còn nguyên. Lỗi lưu kho trả thông báo rõ hơn và ghi mã chẩn đoán vào log container web.
-- **Home:** Sau khi checkout, chạy `deploy/proani.ps1 -Action Start` để dựng lại cả gateway và web. Giữ nguyên hostname và Cloudflare Worker hiện có.
+- **Đăng nhập:** ProAni dùng một cửa tại `/ProAni/_passkey/`. Chọn **Hòa** hoặc **Hương**, sau đó chọn **Xác thực Passkey** hoặc **Xác thực mã**. Mã khôi phục dùng một lần có 32 ký tự. Mã Google Authenticator 6 số khả dụng cho đúng tài khoản sau khi tin cậy trình duyệt. Quick Access và duyệt QR đã được gỡ. Link `/quick` cũ dẫn đến cửa đăng nhập.
+- **Cấp lại thông tin xác thực:** Khi Funnel và các container Home đã dừng, chạy `deploy/passkey-admin.ps1 -Action RotateAll` và nhập `ROTATE BOTH` để thu hồi Passkey cũ và cấp mã đăng ký Passkey, khóa Authenticator và tám mã khôi phục mới cho mỗi tài khoản. Lệnh in thông tin riêng của từng người vào PowerShell trên Home Server. Lưu riêng các mã trước khi đóng cửa sổ. Để chỉ cấp lại mã khôi phục cho một người, dùng `-Action Recovery -Account hoa` hoặc `huong`.
+- **Đăng ký lại:** Mở ProAni qua HTTPS, chọn đúng tài khoản và dùng mã đăng ký một lần tại **Đăng ký Passkey bằng mã cấp riêng**. Thêm khóa Authenticator mới vào ứng dụng điện thoại theo chế độ dựa trên thời gian, SHA-1, 6 chữ số, chu kỳ 30 giây. Để bật mã 6 số trên trình duyệt đó, xác thực bằng Passkey hoặc mã khôi phục, mở lại `/ProAni/_passkey/` trong cùng trình duyệt và bấm **Bật Authenticator cho trình duyệt này**. Sau khi khóa phiên Gateway, có thể thử lại bằng mã 6 số. Ngày gặp, PIN và đồng ý chia sẻ trong ứng dụng tiếp tục áp dụng.
+- **Ảnh và voice:** Container web dùng khóa ghi cục bộ trên Linux, ngoài thư mục media gắn từ Windows. File được mã hóa và chỉ hiện sau khi đã ghi đủ nội dung và metadata. Khi metadata của file cũ bị thiếu, tải lại đúng file để hệ thống xác thực nội dung và phục hồi metadata từ bản mã còn nguyên.
+- **Home:** Chạy `deploy/proani.ps1 -Action Start` để dựng Gateway và web. [Cloudflare Worker](deploy/cloudflare-worker.mjs) trong repo đưa mọi đường dẫn về Home. Worker cũ vẫn hoạt động vì Gateway xử lý link `/quick` cũ. Xem [ghi chú phát hành v1.0.2](docs/releases/v1.0.2.md).
 
 ## Bản v1.0.1 (lịch sử)
 
@@ -35,7 +36,7 @@ flowchart TD
     G --> H
 ```
 
-Worker chuyển hướng trình duyệt. Gateway thực hiện xác thực qua Full Security hoặc Quick Access. Bên trong ứng dụng vẫn có ngày gặp, PIN, session và CSRF. Server mã hóa media và giữ nguyên byte. Oracle được hoãn. Home Server là nguồn ghi duy nhất hiện tại.
+Worker chuyển hướng trình duyệt. Gateway xác thực qua Passkey, mã khôi phục hoặc Google Authenticator trên trình duyệt đã tin cậy. Bên trong ứng dụng vẫn có ngày gặp, PIN, session và CSRF. Server mã hóa media và giữ nguyên byte. Oracle được hoãn. Home Server là nguồn ghi duy nhất hiện tại.
 
 ## Yêu cầu và thiết lập
 
@@ -221,7 +222,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\private-assets.
 
 The temporary scheduled drill runs on demand while plugged in, Docker Desktop open and website offline; it writes separate evidence and never pretends to be a natural unattended trigger. Normal schedule remains daily at 19:00, minimum seven days between successful snapshots, idle and AC only, user logged in, no wake, no automatic Docker start, no interruption of a running website. If conditions are not met the next successful backup may be later than seven days. A drill also updates last-success because it creates a real verified snapshot. Keep an independent encrypted copy on another disk; hard links on one disk are not independent backups. Keep recovery password separately; DPAPI is tied to this Windows account. Never use `down -v` on production. The recovery drill creates an isolated database and compares exact rows; prior live backup contained zero actual media objects. Quota local 107.73 GiB was reviewed; remeasure before Oracle.
 
-## Passkey production candidate
+## Passkey production candidate (lịch sử v1.0.0)
 
 The new gate requires existing independent 256-bit Basic token plus a real WebAuthn assertion or an Authenticator TOTP, then the existing ProAni date/PIN remains the inner login. A private, persistent per-account state file is mounted only to the gate. Enrollment uses a separate one-time 256-bit code issued locally by the admin; registration does not itself grant access. WebAuthn verification uses SimpleWebAuthn 14.1.0, exact HTTPS origin/RP ID, required user verification and account/session-bound expiring one-time challenges. Authenticated gate session is in RAM for at most 12 hours; cookie Secure, HttpOnly, SameSite=Strict; restart revokes sessions. Browser Basic authentication may remain cached. Use `/ProAni/_passkey/` → Khóa Passkey and close all browser windows on a shared device. No direct local HTTP production login; use the actual HTTPS link. Do not expose the lab.
 
@@ -240,7 +241,7 @@ Both users independently log in and read the v4 notice at `/ProAni/assets/privac
 
 Before finalizing: test actual HTTPS enrollment and authentication with the chosen factor for each separate account/device, verify Basic alone cannot enter app or API, invalid enrollment code rejected, sign out Passkey and ensure it blocks access, restart gate and confirm credentials persist, check login/PIN, consent page and one harmless shared book operation. Both people must independently consent before using real shared content. Verify guest receives 401 and Cloudflare redirects 302; do not use HTTP bypass or turn off verification. The local WebAuthn lab and mock-policy tests do not prove real production WebAuthn. The isolated fixture uses legacy gate mode solely for API/consent regression and is not the production auth test. Real browser and Windows runtime tests remain required. Do not release if tests fail. Natural scheduled backup may remain pending with explicit limitation after successful on-demand task drill; use manual verified backups until natural evidence exists.
 
-## Release workflow
+## Release workflow (lịch sử v1.0.0)
 
 `release-v100.ps1 -Action Prepare` runs the combined preparation, offline real backup drill, isolated fixture, then starts the new Home Server on loopback. Save the two enrollment codes printed once. `release-v100.ps1 -Action Finalize` requires both accounts to have an enrolled Passkey or a tested TOTP, both real current consents, operator confirmation of successful browser tests and restricted repo/rights, checks staged paths and heuristic secret scan, commits to feature branch, pushes, fast-forwards remote main only if possible without force, and tags `v1.0.0`. If remote main has diverged or is protected, use a reviewed pull request; no forced update. No GitHub release binaries are uploaded. Make the existing repository private before final push if old assets remain unlicensed. A private operational release is distinct from a legal certification or public distribution.
 

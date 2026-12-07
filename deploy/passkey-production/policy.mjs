@@ -1,4 +1,3 @@
-import {approvePage, createQuick, quickAPI, quickPage} from './quick.mjs';
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
 import {readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs';
 const accounts=['hoa','huong'];
@@ -23,14 +22,14 @@ export function validateState(s){
 export function readState(path){return validateState(JSON.parse(readFileSync(path,'utf8')));}
 export function saveState(path,state){validateState(state);const temp=path+'.'+token()+'.tmp';try{writeFileSync(temp,JSON.stringify(state),{mode:0o600,flag:'wx'});renameSync(temp,path);}finally{try{unlinkSync(temp)}catch{}}}
 const prefix='/ProAni/_passkey/';
-const cname='__Host-proani-pk', quickCookie='__Host-proani-quick', trustCookie='__Host-proani-trust';
-const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-fs5I8nkEPu/RsH2+FsnnFZciPGk+2JE9JFnS/Jy2uhI=' 'sha256-6rYmqY5hQHd/CO4pJ+lwMQTj6XzlXBr8qXIOho6ueFM='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
+const cname='__Host-proani-pk', trustCookie='__Host-proani-trust';
+const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-HTuw9YQcCp5ll0vGkctp47iSHvSjzb4641dy8v3HCx8='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 function send(res,status,data,type='application/json',extra={}){res.writeHead(status,{...h,'content-type':type,...extra});res.end(type==='application/json'?JSON.stringify(data):data);}
 function cookie(req,cname){const vals=String(req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(cname+'='));return vals.length===1&&hex.test(vals[0].slice(cname.length+1))?vals[0].slice(cname.length+1):null;}
 const setCookie=(name,id,age='')=>`${name}=${id}; Path=/; Secure; HttpOnly; SameSite=Strict${age}`;
 const clearCookie=name=>setCookie(name,'','; Max-Age=0');
 async function body(req){let len=0;const chunks=[];for await(const c of req){len+=c.length;if(len>65536)throw Error('Too large');chunks.push(c);}return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');}
-export function installPasskey(server,{state,save,lib,html,js,quick,markVerified,now=Date.now}){
+export function installPasskey(server,{state,save,lib,html,js,markVerified,now=Date.now}){
  validateState(state);
  const origin=state.origin,rpID=new URL(origin).hostname;
  const original=server.listeners('request')[0];
@@ -38,29 +37,27 @@ export function installPasskey(server,{state,save,lib,html,js,quick,markVerified
  const sessions=new Map(), trusted=new Map();
  let busy=false;
 
- function active(id,kind){
+ function active(id){
   const session=sessions.get(id);
-  return session?.kind===kind&&session.expires>now()?session:null;
+  return session&&session.expires>now()?session:null;
  }
- function make(u,kind,authenticated=false){
+ function make(u,authenticated=false){
   let count=0;
   for(const [id,session] of sessions){
    if(session.expires<=now())sessions.delete(id);
-   else if(session.kind===kind&&session.authenticated===authenticated)count++;
+   else if(session.authenticated===authenticated)count++;
   }
   if(count>=64)throw Error('Session limit');
-  const id=token(), session={id,u,kind,expires:now()+300000,authenticated,pending:null};
+  const id=token(), session={id,u,expires:now()+300000,authenticated,pending:null};
   sessions.set(id,session);
   return session;
  }
- function grant(s,via,res,until=Infinity,u=s.u){
-  const n=make(u,s.kind,true);
+ function grant(s,u,res,until=Infinity){
+  const n=make(u,true);
   sessions.delete(s.id);
-  n.via=via;
   n.expires=Math.min(now()+12*3600000,until);
-  return send(res,200,{ok:true,approved:true},'application/json',{'set-cookie':setCookie(n.kind==='full'?cname:quickCookie,n.id)});
+  return send(res,200,{ok:true,approved:true},'application/json',{'set-cookie':setCookie(cname,n.id)});
  }
- const handleQuick=createQuick({origin,sessions,now,grant,send});
  function take(s,kind){const p=s.pending;s.pending=null;if(!p||p.kind!==kind||p.expires<=now())throw Error('Challenge invalid');return p.challenge;}
  function trustedBrowser(req){
   const id=cookie(req,trustCookie);
@@ -84,82 +81,47 @@ export function installPasskey(server,{state,save,lib,html,js,quick,markVerified
     if(input.code.length===6){if(t.attempts.length>=5)return send(res,429,{ok:false});t.attempts.push(stamp);const step=Math.floor(stamp/30000);for(const k of [step,step-1,step+1])if(k>=0&&k>t.lastStep&&timingSafeEqual(Buffer.from(totpAt(t.secret,k)),Buffer.from(input.code))){t.lastStep=k;valid=true;break;}}
     else{const hash=sha(input.code),i=t.recovery.findIndex(x=>timingSafeEqual(Buffer.from(x,'hex'),Buffer.from(hash,'hex')));if(i<0)throw Error('Factor denied');t.recovery.splice(i,1);valid=true;}
     if(valid)t.attempts=[];save(next);state=next;if(!valid)throw Error('Factor denied');
-    return grant(s,'totp',res,until,u);
+    return grant(s,u,res,until);
  }
  server.on('request',async(req,res)=>{
   if(req.headers.host!==rpID)return send(res,401,{ok:false});
   let url;try{if(!req.url.startsWith('/')||req.url.startsWith('//')||req.url.includes('\\'))throw Error();url=new URL(req.url,origin);if(url.origin!==origin)throw Error();}catch{return send(res,400,{ok:false});}
-  const fullSession=active(cookie(req,cname),'full');
-  const fast=active(cookie(req,quickCookie),'quick');
+  const session=active(cookie(req,cname));
   const route=url.pathname;
-  if(quick&&[quickPage,approvePage].includes(route)){
-   if(!['GET','HEAD'].includes(req.method))return send(res,405,{ok:false});
-   return send(res,200,quick.html,'text/html; charset=utf-8');
+  if(/^\/ProAni\/quick(?:-approve)?\/?$/.test(route)){
+   if(!['GET','HEAD'].includes(req.method))return send(res,405,{ok:false},'application/json',{allow:'GET, HEAD'});
+   return send(res,302,'','text/plain',{location:prefix});
   }
+  if(route.startsWith(prefix+'quick/')||route===prefix+'quick')return send(res,404,{ok:false});
   if(req.method==='GET'&&route===prefix+'browser.mjs')return send(res,200,js,'text/javascript; charset=utf-8');
-  if(quick&&req.method==='GET'&&route===quickAPI+'browser.mjs')return send(res,200,quick.js,'text/javascript; charset=utf-8');
 
   if(!route.startsWith(prefix)){
-   if(!(fullSession?.authenticated||fast?.authenticated)||!markVerified){
+   if(!session?.authenticated||!markVerified){
     if(!route.startsWith('/ProAni/api/')&&['GET','HEAD'].includes(req.method))return send(res,302,'','text/plain',{location:prefix});
     return send(res,401,{ok:false});
    }
    markVerified(req);
    if(req.headers.cookie){
-    const privateNames=[cname,quickCookie,trustCookie];
+    const privateNames=[cname,trustCookie,'__Host-proani-quick'];
     req.headers.cookie=req.headers.cookie.split(';').map(x=>x.trim()).filter(x=>!privateNames.some(name=>x.startsWith(name+'='))).join('; ');
    }
    return original(req,res);
   }
 
-  const isQuick=!!quick&&route.startsWith(quickAPI);
-  if(!isQuick&&req.method==='GET'&&route===prefix){
+  if(req.method==='GET'&&route===prefix){
    try{
-    const s=fullSession||make(null,'full');
+    const s=session||make(null);
     return send(res,200,html,'text/html; charset=utf-8',{'set-cookie':setCookie(cname,s.id)});
    }catch{return send(res,429,{ok:false});}
   }
   if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-proani-passkey']!=='1'||req.headers['content-type']!=='application/json')return send(res,403,{ok:false});
-  let s=isQuick?fast:fullSession;
-  if(!isQuick&&!s)return send(res,403,{ok:false});
+  const s=session;
+  if(!s)return send(res,403,{ok:false});
   let input;
   try{input=await body(req);}catch{return send(res,400,{ok:false});}
   if(!input||typeof input!=='object'||Array.isArray(input))return send(res,400,{ok:false});
-  if(s&&active(s.id,s.kind)!==s)return send(res,403,{ok:false});
-  const action=route.slice((isQuick?quickAPI:prefix).length);
-  if(isQuick){
-   try{
-    if(action==='status'){
-     const trust=trustedBrowser(req);
-     return send(res,200,{ok:true,authenticated:!!fast?.authenticated,totp:!!(trust&&state.accounts[trust.u].totp)});
-    }
-    if(action==='logout'){
-     if(s)sessions.delete(s.id);
-     return send(res,200,{ok:true},'application/json',{'set-cookie':clearCookie(quickCookie)});
-    }
-    if(action==='forget'){
-     trusted.delete(cookie(req,trustCookie));
-     if(s)sessions.delete(s.id);
-     return send(res,200,{ok:true},'application/json',{'set-cookie':[clearCookie(trustCookie),clearCookie(quickCookie)]});
-    }
-    if(action==='bootstrap'){
-     s=s||make(null,'quick');
-     return send(res,200,{ok:true},'application/json',{'set-cookie':setCookie(quickCookie,s.id)});
-    }
-    if(action==='approve'){
-     if(!fullSession?.authenticated||active(fullSession.id,'full')!==fullSession)return send(res,403,{ok:false});
-     return handleQuick(action,s,input,res,fullSession);
-    }
-    if(!s)return send(res,403,{ok:false});
-    if(action==='totp'){
-     const trust=trustedBrowser(req);
-     if(!trust||s.authenticated||typeof input.code!=='string'||!/^\d{6}$/.test(input.code))return send(res,403,{ok:false});
-     if(busy)return send(res,429,{ok:false});
-     return verifyTotp(s,trust.u,input,res,trust.expires);
-    }
-    return handleQuick(action,s,input,res,fullSession);
-   }catch{return send(res,400,{ok:false});}
-  }
+  if(active(s.id)!==s)return send(res,403,{ok:false});
+  const action=route.slice(prefix.length);
   if(busy)return send(res,429,{ok:false});
   busy=true;
   try{
@@ -169,18 +131,17 @@ export function installPasskey(server,{state,save,lib,html,js,quick,markVerified
    const a=accounts.includes(u)?state.accounts[u]:null;
    let options,r;
    switch(action){
-   case 'status':return send(res,200,{ok:true,authenticated:s.authenticated,totp:!!state.accounts[s.authenticated?s.u:trust?.u]?.totp,trusted:!!trust});
+   case 'status':return send(res,200,{ok:true,authenticated:s.authenticated,totp:s.authenticated&&!!a?.totp,trustedAccount:trust?.u??null});
    case 'logout':
     sessions.delete(s.id);
-    if(fast)sessions.delete(fast.id);
-    return send(res,200,{ok:true},'application/json',{'set-cookie':[clearCookie(cname),clearCookie(quickCookie)]});
+    return send(res,200,{ok:true},'application/json',{'set-cookie':clearCookie(cname)});
    case 'trust':
     if(!s.authenticated||!a?.totp)return send(res,403,{ok:false});
     return remember(req,u,res);
    case 'totp/verify': {
     if(s.authenticated||typeof input.code!=='string')return send(res,403,{ok:false});
     if(/^\d{6}$/.test(input.code)){
-     if(!trust)return send(res,403,{ok:false});
+     if(!trust||trust.u!==u)return send(res,403,{ok:false});
      return verifyTotp(s,trust.u,input,res,trust.expires);
     }
     if(!a?.totp||!/^[a-f0-9]{32}$/.test(input.code))return send(res,403,{ok:false});
@@ -201,7 +162,7 @@ export function installPasskey(server,{state,save,lib,html,js,quick,markVerified
     if(s.authenticated||!a?.credential||input.id!==a.credential.id)throw Error('Credential mismatch');r=await lib.verifyAuthenticationResponse({response:input,expectedChallenge:take(s,'auth'),expectedOrigin:origin,expectedRPID:rpID,credential:{...a.credential,publicKey:Buffer.from(a.credential.publicKey,'base64url')},requireUserVerification:true});
     if(!r.verified)throw Error('Assertion denied');{const next=structuredClone(state);next.accounts[u].credential.counter=r.authenticationInfo.newCounter;save(next);state=next;}
     // Rotate session ID after authentication; a replay with old ID is rejected.
-    return grant(s,'passkey',res);
+    return grant(s,u,res);
    default:return send(res,404,{ok:false});
    }
   }catch{s.pending=null;return send(res,400,{ok:false});}finally{busy=false;}

@@ -305,7 +305,6 @@ async function bendSpace(scene) {
 
 const appPath = '/ProAni/';
 const privacyPath = '/ProAni/assets/privacy.html';
-const quickPath = '/ProAni/quick';
 let privacyRequested = new URLSearchParams(location.search).get('next') === 'privacy';
 let gateAuthenticated = false;
 
@@ -339,9 +338,7 @@ doorMain.addEventListener('click', event => {
     event.preventDefault();
     privacyRequested = true;
     history.replaceState(history.state,'','?next=privacy');
-    document.getElementById('status').textContent = document.body.dataset.theme === 'quick'
-      ? 'Xác thực bằng Google Authenticator hoặc QR để mở trang Quyền riêng tư.'
-      : 'Xác thực cổng đăng nhập để mở trang Quyền riêng tư.';
+    document.getElementById('status').textContent = 'Xác thực cổng đăng nhập để mở trang Quyền riêng tư.';
     const active = [...doorMain.querySelectorAll('button,input')].find(element =>
       !element.disabled && element.getClientRects().length);
     active?.focus();
@@ -381,17 +378,9 @@ export async function openDoor(destination = appPath) {
 if (document.body.dataset.theme === 'full') {
   const $=id=>document.getElementById(id);const base='/ProAni/_passkey/';
   async function post(path,data={}){const r=await fetch(base+path,{method:'POST',headers:{'content-type':'application/json','x-proani-passkey':'1'},body:JSON.stringify(data),cache:'no-store',credentials:'same-origin'});if(!r.ok){const error=Error('HTTP '+r.status);error.status=r.status;throw error;}return r.json();}
-  const enableQuick = new URLSearchParams(location.search).get('next') === 'quick-totp';
-  async function proceed() {
-    if (enableQuick) {
-      await post('trust');
-      await openDoor(quickPath);
-    } else {
-      await openDoor(doorDestination());
-    }
-  }
-  let browserTrusted = false;
+  let trustedAccount = null;
   const account = () => $('gateway-account').value;
+  const browserTrusted = () => trustedAccount === account();
   function configureOtp(recovery) {
     const field=$('otp');
     field.value='';
@@ -406,26 +395,27 @@ if (document.body.dataset.theme === 'full') {
     $('mode-otp').textContent=recovery?'Dùng mã Authenticator':'Dùng mã khôi phục';
     $('mode-otp').setAttribute('aria-pressed',String(recovery));
   }
+  function showAccountOtp() {
+    const trusted = browserTrusted();
+    configureOtp(!trusted);
+    $('mode-otp').hidden = !trusted;
+  }
+  $('gateway-account').addEventListener('change', showAccountOtp);
   async function refresh(){
     const s=await post('status');
-    browserTrusted=s.trusted&&s.totp;
-    configureOtp(!browserTrusted);
+    trustedAccount=s.trustedAccount;
+    showAccountOtp();
     updatePrivacyLink(s.authenticated);
     $('enter').hidden=!s.authenticated;
     for (const id of ['gateway-account-label','totp','enroll','auth']) $(id).hidden=s.authenticated;
-    $('mode-otp').hidden=!browserTrusted;
     $('logout').hidden=!s.authenticated;
     $('trust').hidden=!s.authenticated||!s.totp;
-    $('status').textContent=s.authenticated?'Đã xác thực. Có thể vào ProAni.':
-      browserTrusted?'Dùng Passkey, Authenticator hoặc mã khôi phục.':'Dùng Passkey hoặc mã khôi phục. Authenticator 6 số chỉ dùng trên trình duyệt đã tin cậy.';
-    if (enableQuick) $('status').textContent=s.authenticated
-      ? 'Bấm Bật Authenticator cho trình duyệt này để quay lại Truy cập nhanh.'
-      : 'Xác thực một lần để bật Google Authenticator trên trình duyệt này.';
+    $('status').textContent=s.authenticated?'Đã xác thực. Có thể vào ProAni.':'';
     if (wantsPrivacy()&&!s.authenticated) $('status').textContent='Xác thực cổng đăng nhập để mở trang Quyền riêng tư.';
   }
   async function run(fn){const buttons=[...document.querySelectorAll('button')];buttons.forEach(b=>b.disabled=true);try{await fn();}catch(e){$('status').textContent='Không thực hiện được: '+e.message;}finally{buttons.forEach(b=>b.disabled=false);}}
-  $('register').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseCreationOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const code=$('code').value.trim();$('code').value='';const o=await post('register/options',{code,account:account()});const c=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(o)});await post('register/verify',c.toJSON());await refresh();});
-  $('auth').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseRequestOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const o=await post('auth/options',{account:account()});const c=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(o)});if((await post('auth/verify',c.toJSON())).ok!==true)throw Error('Xác thực không thành công');await proceed();});
+  $('register').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseCreationOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const code=$('code').value.trim();$('code').value='';const o=await post('register/options',{code,account:account()});const c=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(o)});await post('register/verify',c.toJSON());await refresh();$('enroll').open=false;$('status').textContent='Đã đăng ký Passkey. Bấm Xác thực Passkey để vào ProAni.';});
+  $('auth').onclick=()=>run(async()=>{if(!globalThis.PublicKeyCredential?.parseRequestOptionsFromJSON)throw Error('Trình duyệt không hỗ trợ Passkey này. Hãy dùng mã khôi phục hoặc thiết bị khác.');const o=await post('auth/options',{account:account()});const c=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(o)});if((await post('auth/verify',c.toJSON())).ok!==true)throw Error('Xác thực không thành công');await openDoor(doorDestination());});
   $('verifyOtp').onclick=()=>run(async()=>{
     const field=$('otp'), recovery=field.type==='password';
     const raw=field.value.trim();
@@ -444,16 +434,16 @@ if (document.body.dataset.theme === 'full') {
       throw error;
     }
     field.value='';
-    await proceed();
+    await openDoor(doorDestination());
   });
-  $('trust').onclick=()=>run(async()=>{await post('trust');location.assign('/ProAni/quick');});
+  $('trust').onclick=()=>run(async()=>{await post('trust');await refresh();$('status').textContent='Đã bật Authenticator cho tài khoản này trên trình duyệt.';});
   $('mode-otp').onclick=()=>{
-    if(!browserTrusted)return;
+    if(!browserTrusted())return;
     configureOtp($('otp').type==='text');
     $('otp').focus();
   };
   $('otp').addEventListener('keydown',event=>{if(event.key==='Enter')$('verifyOtp').click();});
   $('logout').onclick=()=>run(async()=>{await post('logout');location.reload();});
   refresh().catch(e=>$('status').textContent='Không thể kiểm tra: '+e.message);
-  $('enter').onclick=event=>{event.preventDefault();void openDoor();};
+  $('enter').onclick=event=>{event.preventDefault();void openDoor(doorDestination());};
 }

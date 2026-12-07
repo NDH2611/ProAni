@@ -12,6 +12,6 @@ const server=createGate(hashes,{allowVerifiedSession:req=>verifiedRequests.has(r
 if(mode==='passkey'){
  const path='/state/state.json';const state=readState(path);
  const lib=await import('@simplewebauthn/server');
- installPasskey(server,{markVerified:req=>verifiedRequests.add(req),state,save:s=>saveState(path,s),lib,html:readFileSync(new URL('./index.html',import.meta.url)),js:readFileSync(new URL('./browser.mjs',import.meta.url)),quick:{html:readFileSync(new URL('./quick.html',import.meta.url)),js:readFileSync(new URL('./quick-browser.mjs',import.meta.url))}});
+ installPasskey(server,{markVerified:req=>verifiedRequests.add(req),state,save:s=>saveState(path,s),lib,html:readFileSync(new URL('./index.html',import.meta.url)),js:readFileSync(new URL('./browser.mjs',import.meta.url))});
 }
 server.listen(8080,'0.0.0.0');

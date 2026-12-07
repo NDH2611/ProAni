@@ -9,6 +9,19 @@ if(action==='Init'){
  const a=newAccount(),b=newAccount();const state=validateState({version:1,origin,accounts:{hoa:a.record,huong:b.record}});
  mkdirSync(dir,{recursive:true,mode:0o700});saveState(file,state);
  console.log('Store these separate one-time enrollment codes in a password manager. Never send them in chat or Git.');console.log('hoa : '+a.code);console.log('huong : '+b.code);
+}else if(action==='RotateAll'){
+ const state=readState(file);
+ if(state.origin!==origin)throw Error('Origin changed');
+ const issued=Object.keys(state.accounts).map(u=>({u,passkey:newAccount(),totp:newTotp()}));
+ for(const {u,passkey,totp} of issued)state.accounts[u]={...passkey.record,totp:totp.record};
+ saveState(file,state);
+ console.log('Store each account set separately. Do not send these secrets in chat or Git.');
+ for(const {u,passkey,totp} of issued){
+  console.log('\nAccount: '+u);
+  console.log('One-time Passkey enrollment code: '+passkey.code);
+  console.log('Authenticator setup key (time based, SHA1, 6 digits, 30 seconds): '+totp.secret);
+  console.log('Single-use recovery codes:\n'+totp.codes.join('\n'));
+ }
 }else if(action==='Reset'){
  if(!['hoa','huong'].includes(account))throw Error('Invalid account');const state=readState(file);if(state.origin!==origin)throw Error('Origin changed');
  const a=newAccount();if(state.accounts[account].totp)a.record.totp=state.accounts[account].totp;state.accounts[account]=a.record;saveState(file,state);console.log('New one-time enrollment code for '+account+' : '+a.code);console.log('Previous credential revoked; other account unchanged.');
