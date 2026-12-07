@@ -6,13 +6,21 @@
 
 Website cá nhân hai tài khoản, gồm tranh, nhật ký, album và giọng nói. Frontend HTML/CSS/JavaScript, PHP API, MariaDB, mã hóa Sodium; Docker Compose để vận hành server và cô lập database. Dữ liệu cá nhân không nằm trong Git.
 
+## Bản v1.0.1
+
+- **Full Security** ở `/ProAni/_passkey/` dùng Gateway Password và Passkey hoặc Google Authenticator. Mã Authenticator 6 số hiển thị khi nhập. Chế độ mã khôi phục che ký tự.
+- **Quick Access** ở `/ProAni/quick` mở bằng QR được duyệt trên thiết bị đã đăng nhập, hoặc bằng Google Authenticator sau khi tin cậy trình duyệt. Để thiết lập, chọn **Bật Google Authenticator** và xác thực Full Security một lần. Quyền tin cậy có hiệu lực tối đa 7 ngày, hết hiệu lực khi Gateway khởi động lại hoặc khi chọn quên trình duyệt.
+- **Quyền riêng tư** mở trực tiếp khi đã có phiên Gateway. Nếu cần xác thực, cổng đưa người dùng về đúng trang Quyền riêng tư sau xác thực. Phiên đăng nhập ứng dụng và quy trình đồng ý vẫn áp dụng.
+- **Giao diện cổng** có hai cửa, ổ khóa trái tim, đuốc 12 khung hình đã tách nền và căn chân lửa, cùng hiệu ứng ánh sáng khi rê chuột hoặc dùng bàn phím. Bộ lọc khúc xạ bẻ cong cảnh xung quanh trong lúc khung cửa đứng yên.
+- [Cloudflare Worker](deploy/cloudflare-worker.mjs) chuyển hướng `/quick` đến Quick Access trên Home. Phiên bản này tiếp tục dùng Home Server và các dịch vụ miễn phí hiện có.
+
 ## Kiến trúc
 
 ```mermaid
 flowchart TD
     A[Trình duyệt] --> B[Cloudflare Worker: redirect 302]
     B --> C[Tailscale Funnel: HTTPS]
-    C --> D[Security Gateway: Basic token]
+    C --> D[Security Gateway]
     D --> E[Apache / PHP API]
     E --> F[(MariaDB riêng)]
     E --> G[Kho media mã hóa]
@@ -20,11 +28,11 @@ flowchart TD
     G --> H
 ```
 
-Worker chỉ chuyển hướng, không proxy dữ liệu. Funnel không phải xác thực. Gateway dùng token riêng từng tài khoản, bên trong vẫn có ngày gặp, PIN, session và CSRF. Media giữ nguyên byte; mã hóa phía server, không phải E2EE. Passkey chưa triển khai. Oracle được hoãn; Home Server là nguồn ghi duy nhất hiện tại.
+Worker chuyển hướng trình duyệt. Gateway thực hiện xác thực qua Full Security hoặc Quick Access. Bên trong ứng dụng vẫn có ngày gặp, PIN, session và CSRF. Server mã hóa media và giữ nguyên byte. Oracle được hoãn. Home Server là nguồn ghi duy nhất hiện tại.
 
 ## Yêu cầu và thiết lập
 
-Windows, Git, PowerShell, XAMPP (PHP CLI), Docker Desktop với Compose hỗ trợ `!reset`, Node.js 22, Tailscale Personal, Cloudflare Workers Free. Clone repo, checkout `feature/backend-api` cho bản pilot hiện tại. Không đưa cấu hình `.local.php`, khóa, token hay dữ liệu thật vào Git. Không sử dụng cấu hình mẫu làm bí mật production. Xem [hướng dẫn triển khai](docs/home-secure-edge.md) và [backup](docs/backup-and-release.md) để thiết lập từ môi trường đã có database và backup hợp lệ. Repo không chứa tài khoản thực tế.
+Windows, Git, PowerShell, XAMPP (PHP CLI), Docker Desktop với Compose hỗ trợ `!reset`, Node.js 22, Tailscale Personal, Cloudflare Workers Free. Clone repo và checkout nhánh `main` cho bản Home hiện tại. Không đưa cấu hình `.local.php`, khóa, token hay dữ liệu thật vào Git. Không sử dụng cấu hình mẫu làm bí mật production. Xem [hướng dẫn triển khai](docs/home-secure-edge.md) và [backup](docs/backup-and-release.md) để thiết lập từ môi trường đã có database và backup hợp lệ. Repo không chứa tài khoản thực tế.
 
 ## Vận hành hàng ngày
 
@@ -74,11 +82,13 @@ Tắt Funnel và server bằng Stop, giữ Docker Desktop mở. Chạy `powershe
 
 ## Bảo mật, quyền riêng tư và bản quyền
 
-Xem [checklist phát hành](docs/release-checklist.md). Repo công khai không đồng nghĩa có quyền phân phối tất cả asset. Chưa xác minh giấy phép, không tuyên bố tất cả asset có giấy phép mở. Chưa hoàn tất Passkey, kiểm thử phục hồi dữ liệu thật, tự động backup, audit lịch sử Git và pháp lý. Không chia sẻ dữ liệu riêng tư trong giai đoạn pilot. Không nâng cấp dịch vụ trả phí nếu chưa chủ động quyết định.
+Xem [checklist phát hành](docs/release-checklist.md). Repo công khai không đồng nghĩa có quyền phân phối tất cả asset. Chưa xác minh giấy phép, không tuyên bố tất cả asset có giấy phép mở. Các hạng mục còn theo dõi gồm kiểm thử phục hồi dữ liệu thật, tự động backup, audit lịch sử Git và pháp lý. Không chia sẻ dữ liệu riêng tư trong giai đoạn pilot. Không nâng cấp dịch vụ trả phí nếu chưa chủ động quyết định.
 
 ---
 
 # Home Server nghiệm thu trước Oracle
+
+Phần dưới đây lưu lại các mốc triển khai và nghiệm thu trước v1.0.1. Xem mục **Bản v1.0.1** ở trên để biết luồng xác thực hiện tại.
 
 ## Lệnh vận hành (PowerShell tại C:\xampp\htdocs\ProAni)
 
@@ -160,7 +170,7 @@ Không mở thêm dữ liệu riêng tư trong giai đoạn pilot nếu chưa ch
 
 ## Scope
 
-v1.0.0: private personal use by two authorized people on the Windows Home Server. Docker + MariaDB + PHP + Node gateway, Tailscale Funnel HTTPS and Cloudflare redirect. The PC must be on, connected and the server running; no uptime guarantee. v1.0.1: Oracle migration, cloud quota, new HTTPS origin / Passkey enrollment, updated privacy notice and controlled failover/failback. Do not run two writable servers. Oracle is not required for v1.0.0.
+v1.0.0: private personal use by two authorized people on the Windows Home Server. Docker + MariaDB + PHP + Node gateway, Tailscale Funnel HTTPS and Cloudflare redirect. The PC must be on, connected and the server running; no uptime guarantee. Oracle migration, cloud quota, a new HTTPS origin and controlled failover/failback remain deferred. Do not run two writable servers. Oracle is not required for v1.0.0.
 
 ## Copyright & Disclaimer / Bản quyền
 
@@ -286,4 +296,4 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\passkey-admin.p
 Get-Content -Raw .\deploy\privacy-live-check.php | docker exec -i proanihome-web-1 php
 ```
 
-Expected real consent output: `hoa: ACCEPTED`, `huong: ACCEPTED`, PASS. If PENDING, that individual must open the privacy page, choose for themselves and refresh. Do not submit consent using admin scripts. Test both people's actual factor, browser login, restart persistence, logout, books and media with harmless test data. Test TOTP in an alternative browser, including wrong code rejection and waiting for a fresh code; the Node policy test exercises real HMAC and HTTP against an isolated temporary state but does not prove Windows/HTTPS deployment. Existing Passkey tests use a mock verifier for policy. An earlier real Passkey lab and real production sign-in by one account do not prove both accounts or all browsers. The production release command remains `release-v100.ps1 -Action Finalize` and requires actual browser verification, both consent records, configured Passkey or successfully used TOTP for each account, backup evidence and rights/repository review. Do not finalize if any required check fails. Natural unattended backup, rights and legal compliance retain their documented limitations. Oracle and failover are deferred to v1.0.1.
+Expected real consent output: `hoa: ACCEPTED`, `huong: ACCEPTED`, PASS. If PENDING, that individual must open the privacy page, choose for themselves and refresh. Do not submit consent using admin scripts. Test both people's actual factor, browser login, restart persistence, logout, books and media with harmless test data. Test TOTP in an alternative browser, including wrong code rejection and waiting for a fresh code; the Node policy test exercises real HMAC and HTTP against an isolated temporary state but does not prove Windows/HTTPS deployment. Existing Passkey tests use a mock verifier for policy. An earlier real Passkey lab and real production sign-in by one account do not prove both accounts or all browsers. The production release command remains `release-v100.ps1 -Action Finalize` and requires actual browser verification, both consent records, configured Passkey or successfully used TOTP for each account, backup evidence and rights/repository review. Do not finalize if any required check fails. Natural unattended backup, rights and legal compliance retain their documented limitations. Oracle and failover remain deferred.
