@@ -426,6 +426,42 @@ bindingResize.observe(wardCanvas);
 configureChains();
 drawMagicCircle();
 
+// Outer contour and the three openings in the 350×350 key artwork.
+const keyContours = [
+  [[200,45],[229,49],[249,62],[269,59],[283,65],[288,74],[284,83],[306,93],[320,111],[322,131],
+    [315,150],[294,167],[273,173],[245,175],[193,169],[191,180],[183,187],[177,190],[166,189],
+    [99,246],[123,267],[124,277],[112,286],[97,276],[104,286],[105,294],[93,304],[61,280],
+    [47,289],[32,285],[24,270],[29,257],[43,251],[146,165],[148,155],[155,146],[174,142],
+    [159,100],[160,77],[174,55]],
+  [[277,104],[279,121],[265,137],[245,144],[212,145],[258,150],[289,143],[301,132],[302,123],[293,112]],
+  [[204,65],[187,71],[179,85],[181,104],[191,128],[189,102],[197,82],[214,71],[233,74],[221,67]],
+  [[258,67],[257,74],[261,79],[273,81],[278,77],[272,68]]
+];
+
+function addKeyDepth(size) {
+  const model = keyArtwork.parentElement;
+  const scale = size / 350;
+  const pieces = document.createDocumentFragment();
+  const back = keyArtwork.cloneNode();
+  back.removeAttribute('id');
+  back.classList.add('back');
+  pieces.append(back);
+  for (const contour of keyContours) {
+    for (const [i, [x, y]] of contour.entries()) {
+      const [nextX, nextY] = contour[(i + 1) % contour.length];
+      const dx = nextX - x;
+      const dy = nextY - y;
+      const direction = Math.atan2(dy, dx);
+      const wall = document.createElement('span');
+      wall.className = 'key-side';
+      wall.style.width = `${Math.hypot(dx, dy) * scale + .26}px`;
+      wall.style.transform = `translate3d(${x * scale}px,${y * scale}px,0) rotateZ(${direction}rad) rotateX(90deg) translateY(-50%)`;
+      pieces.append(wall);
+    }
+  }
+  model.append(pieces);
+}
+
 async function guideKey(dust) {
   if (!dust) return;
   const {context: ctx, canvas, width, height} = dust;
@@ -442,6 +478,7 @@ async function guideKey(dust) {
   if (!keyArtwork.complete) await keyArtwork.decode().catch(() => {});
   keyFlight.style.setProperty('--key-size', `${size}px`);
   keyFlight.style.setProperty('--key-y', `${slot.y}px`);
+  addKeyDepth(size);
   keyFlight.hidden = false;
   await playFrames(2300, progress => {
     ctx.clearRect(0, 0, width, height);
