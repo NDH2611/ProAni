@@ -4,6 +4,8 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 ## Tính năng và phiên bản
 
+- Sau khi máy chủ xác nhận PIN riêng, màn hình laptop chuyển qua đường hầm ánh sáng hồng, tím và vàng kem trong khoảng 2,3 giây rồi mở màn hình chọn Tranh/Nhật kí. Hiệu ứng được bỏ qua khi bật giảm chuyển động hoặc tắt hiệu ứng trong ProAni.
+
 - Cửa đăng nhập có ổ khóa trái tim, xích vàng neo vào hai bên tường và vòng ma pháp ProAni. Sau khi xác thực, chìa bay vào, xoay thẳng theo trục lỗ khóa, cắm hết rồi mới vặn. Cạnh kim loại vẫn thấy khi chìa nhìn nghiêng.
 - Hai cánh cửa che đuốc khi mở. Cảnh phía sau cửa xoáy vào tâm hồng trên nền trời sao. Chế độ giảm chuyển động chuyển trang ngay sau khi xác thực.
 - Đăng nhập Gateway bằng mã Google Authenticator sáu số của từng người. Sau khi qua cổng, ứng dụng vẫn kiểm tra ngày gặp, PIN và quyền truy cập nội dung chia sẻ.
@@ -12,6 +14,7 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.4 | Thêm hiệu ứng đường hầm ánh sáng sau khi xác nhận PIN, rồi mở màn hình chọn nội dung. | [Ghi chú v1.0.4](docs/releases/v1.0.4.md) |
 | v1.0.3 | Cửa đăng nhập có xích, vòng ma pháp, chìa khóa xoay theo trục lỗ khóa và hiệu ứng xoáy trên nền sao. | [Ghi chú v1.0.3](docs/releases/v1.0.3.md) |
 | v1.0.2 | Gộp về một cửa đăng nhập bằng Google Authenticator sáu số. Sửa lỗi khóa khi tải ảnh và bản ghi âm. | [Ghi chú v1.0.2](docs/releases/v1.0.2.md) |
 | v1.0.1 | Bổ sung Full Security, Quick Access, Passkey, Google Authenticator và xác nhận qua QR. | [README tại tag v1.0.1](https://github.com/NDH2611/ProAni/blob/v1.0.1/README.md) |
@@ -38,6 +41,7 @@ Worker chuyển trình duyệt đến Home Server. Cổng Gateway trên máy ch�
 | Đường dẫn | Vai trò |
 |---|---|
 | [`index.html`](index.html), [`assets/`](assets/) | Giao diện ứng dụng, màn hình đăng nhập, các dịp, giao diện sách và media |
+| [`memory-link.js`](assets/js/memory-link.js), [`memory-link.css`](assets/css/memory-link.css) | Hiệu ứng chuyển cảnh sau khi xác nhận PIN |
 | [`api/`](api/) | Xác thực phiên ứng dụng, quyền dữ liệu chia sẻ và API nội dung |
 | [`database/`](database/) | Schema và các bước nâng cấp MariaDB |
 | [`deploy/passkey-production/`](deploy/passkey-production/) | Cửa đăng nhập và xác thực mã TOTP của Gateway |
