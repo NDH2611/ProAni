@@ -485,13 +485,13 @@ async function guideKey(dust) {
     const flight = phase(progress, 0, .49);
     const align = smooth(phase(progress, .49, .70));
     const insertion = smooth(phase(progress, .70, .81));
-    const turn = smooth(phase(progress, .81, .95));
+    const turn = smooth(phase(progress, .86, .97));
     const approachX = slot.x - size * .10;
     const x = startX + (approachX - startX) * (1 - (1 - flight) ** 1.7) + (slot.x - approachX) * align;
     const tail = x - size * .78 * Math.cos(align * Math.PI / 2);
     keyFlight.style.setProperty('--key-x', `${x}px`);
     keyFlight.style.setProperty('--key-yaw', `${align * 90}deg`);
-    keyFlight.style.setProperty('--key-roll', `${align * 28 + turn * 65}deg`);
+    keyFlight.style.setProperty('--key-roll', `${turn * 65}deg`);
     keyFlight.style.setProperty('--key-depth', `${-insertion * size * .22}px`);
     keyFlight.style.setProperty('--key-opacity', Math.min(1, (1 - progress) / .065).toString());
     const sample = Math.floor(progress * 125);
