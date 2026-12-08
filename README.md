@@ -2,13 +2,13 @@
 
 ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, album và bản ghi giọng nói. Giao diện dùng HTML, CSS và JavaScript. API dùng PHP và MariaDB. Docker Compose chạy các dịch vụ trên Home Server, còn dữ liệu riêng tư nằm ngoài Git.
 
-## v1.0.3
+## Tính năng và phiên bản
 
 - Cửa đăng nhập có ổ khóa trái tim, xích vàng neo vào hai bên tường và vòng ma pháp ProAni. Sau khi xác thực, chìa bay vào, xoay thẳng theo trục lỗ khóa, cắm hết rồi mới vặn. Cạnh kim loại vẫn thấy khi chìa nhìn nghiêng.
 - Hai cánh cửa che đuốc khi mở. Cảnh phía sau cửa xoáy vào tâm hồng trên nền trời sao. Chế độ giảm chuyển động chuyển trang ngay sau khi xác thực.
 - Đăng nhập Gateway bằng mã Google Authenticator sáu số của từng người. Sau khi qua cổng, ứng dụng vẫn kiểm tra ngày gặp, PIN và quyền truy cập nội dung chia sẻ.
 
-[Chi tiết v1.0.3](docs/releases/v1.0.3.md) · [Ghi chú v1.0.2](docs/releases/v1.0.2.md)
+[Ghi chú v1.0.3](docs/releases/v1.0.3.md) · [Ghi chú v1.0.2](docs/releases/v1.0.2.md)
 
 ## Kiến trúc
 
@@ -24,11 +24,22 @@ flowchart TD
 
 Worker chuyển trình duyệt đến Home Server. Cổng Gateway trên máy chủ bind vào loopback để Funnel chuyển tiếp. Apache và MariaDB giao tiếp trong mạng Docker, còn kho ảnh và voice được lưu ngoài webroot và mã hóa phía máy chủ. Home Server là nơi duy nhất nhận ghi dữ liệu.
 
+## Cấu trúc mã nguồn
+
+| Đường dẫn | Vai trò |
+|---|---|
+| [`index.html`](index.html), [`assets/`](assets/) | Giao diện ứng dụng, màn hình đăng nhập, các dịp, giao diện sách và media |
+| [`api/`](api/) | Xác thực phiên ứng dụng, quyền dữ liệu chia sẻ và API nội dung |
+| [`database/`](database/) | Schema và các bước nâng cấp MariaDB |
+| [`deploy/passkey-production/`](deploy/passkey-production/) | Cửa đăng nhập và xác thực mã TOTP của Gateway |
+| [`deploy/`](deploy/) | Docker Compose, Cloudflare Worker, công cụ vận hành và sao lưu |
+| [`tests/`](tests/), [`docs/`](docs/) | Kiểm thử chức năng và tài liệu vận hành |
+
 ## Chạy trên Home Server
 
-Cần Windows, Git, PowerShell, Docker Desktop có Docker Compose hỗ trợ `!reset` và Tailscale nếu dùng HTTPS từ bên ngoài. Node.js dùng cho công cụ quản trị mã Authenticator chạy trên Windows. Các lệnh bên dưới dành cho runtime Home đã thiết lập. Khi chuyển từ XAMPP, chuẩn bị runtime và kiểm tra bản sao lưu trước. [Hướng dẫn chuẩn bị Home](docs/home-secure-edge.md) · [Sao lưu và phục hồi](docs/backup-and-release.md)
+Cần Windows, Git, PowerShell, Docker Desktop có Docker Compose hỗ trợ `!reset` và Tailscale nếu dùng HTTPS từ bên ngoài. Node.js 22 dùng cho kiểm thử Gateway và công cụ quản trị mã Authenticator trên Windows. Các lệnh bên dưới dành cho runtime Home đã thiết lập. Nếu đây là lần đầu thiết lập hoặc bạn đang chuyển từ XAMPP, dùng quy trình chuẩn bị từ bản backup đã xác minh. [Cài đặt và vận hành Home](docs/home-operations.md#thiết-lập-lần-đầu)
 
-Mở Docker Desktop, dừng Apache XAMPP nếu đang chạy, rồi mở PowerShell tại repository:
+Mở Docker Desktop, dừng Apache XAMPP nếu đang chạy, rồi mở PowerShell tại thư mục repository.
 
 ```powershell
 Set-Location C:\xampp\htdocs\ProAni
@@ -45,6 +56,10 @@ Set-Location C:\xampp\htdocs\ProAni
 
 Khi chạy `Start -Public`, giữ cửa sổ đó mở. Nhấn **Ctrl+C** trong cửa sổ Funnel trước khi dừng Home hoặc sao lưu. Sao lưu thủ công khiến website tạm thời ngoại tuyến. Giữ nguyên volume MariaDB khi cập nhật Docker.
 
+### Cập nhật và kiểm tra phiên bản
+
+Dừng Funnel và Home trước, rồi kiểm tra `git status --short`. Khi working tree sạch, cập nhật nhánh `main` bằng `git pull --ff-only`, sau đó chạy lại Home. `git describe --tags --always` cho biết tag hoặc commit đang checkout. File [`VERSION`](VERSION) ghi số phiên bản của mã nguồn.
+
 ### Google Authenticator
 
 Nếu cần đổi khóa cho một tài khoản, dừng Funnel và Home trước. Chạy lệnh sau với `hoa` hoặc `huong`, rồi nhập khóa mới vào Google Authenticator của đúng tài khoản.
@@ -54,6 +69,12 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\passkey-admin.p
 ```
 
 Google Authenticator dùng mã theo thời gian, sáu chữ số, chu kỳ 30 giây. Giữ khóa thiết lập, PIN và dữ liệu cá nhân ngoài repository. Hai tài khoản tự thực hiện thao tác đồng ý chia sẻ trên trang Quyền riêng tư. [Vận hành quyền riêng tư](docs/privacy-operations.md)
+
+## Sao lưu và quyền riêng tư
+
+Home lưu snapshot mã hóa ngoài thư mục website. Có thể bật lịch bằng `-Action ConfigureBackup`. Lịch chỉ thử chạy khi đủ điều kiện, nên kiểm tra thời điểm bản sao gần nhất và giữ thêm bản sao độc lập. Khi phục hồi, dùng runtime riêng và kiểm tra dữ liệu trước khi chuyển nguồn ghi. [Sao lưu và phục hồi](docs/backup-and-release.md)
+
+Google Authenticator bảo vệ Gateway. Phiên đăng nhập và kiểm tra quyền chia sẻ đặt tại ứng dụng. Media được mã hóa phía máy chủ. Hai tài khoản quản lý đồng ý chia sẻ từ trang Quyền riêng tư. Repository hiện chưa có giấy phép chung. Quyền sử dụng được theo dõi theo từng tài nguyên trong [bảng đối chiếu quyền tài nguyên](docs/asset-rights.csv).
 
 ## Kiểm thử
 
@@ -67,9 +88,20 @@ php .\tests\media-unit.php
 
 Trên Home Server, thử đăng nhập qua link HTTPS bằng từng tài khoản và tải thử một ảnh cùng một đoạn voice. Khi khách chưa có phiên Gateway, yêu cầu trang được chuyển về cửa đăng nhập và yêu cầu API bị từ chối. Khi phục hồi dữ liệu, dùng runtime riêng để kiểm tra trước khi chuyển sang nguồn ghi mới.
 
+## Xử lý lỗi
+
+| Triệu chứng | Kiểm tra |
+|---|---|
+| URL localhost trả HTTP 401 | Gateway giới hạn theo hostname. Dùng link HTTPS của Home để thử đăng nhập. |
+| Mã Authenticator bị từ chối | Chọn đúng tài khoản, bật tự động đồng bộ giờ và dùng mã mới nếu mã hiện tại đã dùng. |
+| Docker Hub trả lỗi khi tải PHP hoặc Node | Xem lỗi build trong Docker Desktop. Giữ lại image và volume hiện có. |
+| Sao lưu lịch chưa có bản mới | Kiểm tra thời điểm snapshot gần nhất và điều kiện Docker, lịch Windows và trạng thái web/gate. |
+
 ## Tài liệu
 
 - [Vận hành Home Server](docs/home-operations.md)
 - [Sao lưu và phát hành](docs/backup-and-release.md)
 - [Quản lý vòng đời media](docs/media-lifecycle.md)
 - [Nguồn tài nguyên hiệu ứng](docs/ANIMATION-SOURCES.txt) và [đối chiếu quyền tài nguyên](docs/asset-rights.csv)
+
+Xem [lịch sử triển khai trước v1.0.3](https://github.com/NDH2611/ProAni/blob/v1.0.2/README.md) để tra các mốc thử nghiệm cũ.

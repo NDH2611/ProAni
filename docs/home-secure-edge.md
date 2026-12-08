@@ -1,5 +1,7 @@
 # Stage 7C — Home Server có cổng xác thực (pilot)
 
+> Tài liệu lịch sử của Stage 7C. Bản hiện tại dùng TOTP. Xem [cài đặt và vận hành Home Server](home-operations.md) để biết quy trình áp dụng cho v1.0.3.
+
 ## Phạm vi
 
 - Giữ nguyên UI, API, cơ chế mã hóa, hai tài khoản ngày gặp/PIN và XAMPP. Thêm một cổng Node không phụ thuộc npm package, chỉ chạy cùng Docker khi chủ động bật Home Server.
