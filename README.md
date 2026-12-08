@@ -8,7 +8,16 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 - Hai cánh cửa che đuốc khi mở. Cảnh phía sau cửa xoáy vào tâm hồng trên nền trời sao. Chế độ giảm chuyển động chuyển trang ngay sau khi xác thực.
 - Đăng nhập Gateway bằng mã Google Authenticator sáu số của từng người. Sau khi qua cổng, ứng dụng vẫn kiểm tra ngày gặp, PIN và quyền truy cập nội dung chia sẻ.
 
-[Ghi chú v1.0.3](docs/releases/v1.0.3.md) · [Ghi chú v1.0.2](docs/releases/v1.0.2.md)
+### Lịch sử phiên bản
+
+| Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
+|---|---|---|
+| v1.0.3 | Cửa đăng nhập có xích, vòng ma pháp, chìa khóa xoay theo trục lỗ khóa và hiệu ứng xoáy trên nền sao. | [Ghi chú v1.0.3](docs/releases/v1.0.3.md) |
+| v1.0.2 | Gộp về một cửa đăng nhập bằng Google Authenticator sáu số. Sửa lỗi khóa khi tải ảnh và bản ghi âm. | [Ghi chú v1.0.2](docs/releases/v1.0.2.md) |
+| v1.0.1 | Bổ sung Full Security, Quick Access, Passkey, Google Authenticator và xác nhận qua QR. | [README tại tag v1.0.1](https://github.com/NDH2611/ProAni/blob/v1.0.1/README.md) |
+| v1.0.0 | Phát hành Home Server với Gateway dùng Basic token, PHP API, MariaDB và kho media mã hóa. | [README tại tag v1.0.0](https://github.com/NDH2611/ProAni/blob/v1.0.0/README.md) |
+
+[GitHub Releases](https://github.com/NDH2611/ProAni/releases) lưu các bản đã phát hành. Bản v1.0.1 có Git tag và README riêng theo tag.
 
 ## Kiến trúc
 
