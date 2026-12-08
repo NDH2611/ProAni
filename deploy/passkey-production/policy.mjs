@@ -24,7 +24,7 @@ export function readState(path){return validateState(JSON.parse(readFileSync(pat
 export function saveState(path,state){validateState(state);const temp=path+'.'+token()+'.tmp';try{writeFileSync(temp,JSON.stringify(state),{mode:0o600,flag:'wx'});renameSync(temp,path);}finally{try{unlinkSync(temp)}catch{}}}
 const prefix='/ProAni/_passkey/';
 const cname='__Host-proani-pk';
-const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-e8NpfleOuoFpF2yWqPHrhbVoW/i3+JFw4qsOhkZ08l8='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
+const h={'cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff','x-frame-options':'DENY','x-robots-tag':'noindex, nofollow','content-security-policy':"default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'sha256-oNTmgefCmOLNManjI3QVKC0w5bd76cQx5PEwMcORrsI='; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"};
 function send(res,status,data,type='application/json',extra={}){res.writeHead(status,{...h,'content-type':type,...extra});res.end(type==='application/json'?JSON.stringify(data):data);}
 function cookie(req,cname){const vals=String(req.headers.cookie||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(cname+'='));return vals.length===1&&hex.test(vals[0].slice(cname.length+1))?vals[0].slice(cname.length+1):null;}
 const setCookie=(name,id,age='')=>`${name}=${id}; Path=/; Secure; HttpOnly; SameSite=Strict${age}`;

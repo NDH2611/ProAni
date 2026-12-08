@@ -42,7 +42,7 @@ function updateTorchMotion() {
     }
   }
   draw();
-  if (!reducedMotion.matches) flameTimer = setInterval(draw, 83);
+  if (!reducedMotion.matches && !passingThrough) flameTimer = setInterval(draw, 83);
 }
 flameImage.addEventListener('load', updateTorchMotion);
 reducedMotion.addEventListener('change', updateTorchMotion);
@@ -185,6 +185,7 @@ const lockPlate = document.querySelector('.lock');
 const wardCanvas = document.querySelector('.magic-ward');
 const wardContext = wardCanvas.getContext('2d');
 const keyArtwork = document.getElementById('key-artwork');
+const keyFlight = keyArtwork.closest('.key-flight');
 let chainLinks = [];
 let bindingsReleased = false;
 
@@ -433,20 +434,29 @@ async function guideKey(dust) {
   const slot = {x: hole.left + hole.width / 2 - region.left, y: hole.top + hole.height * .27 - region.top};
   const size = Math.min(124, Math.max(76, width * .24));
   const startX = -size * .17;
-  // The source artwork has a diagonal shaft from (163,166) to its tip at (29,281).
-  const uprightAngle = -Math.atan2(115, -134);
   const sparks = [];
   const spine = [];
+  const smooth = value => value * value * (3 - 2 * value);
+  const phase = (progress, start, end) => Math.min(1, Math.max(0, (progress - start) / (end - start)));
   let lastSample = -1;
   if (!keyArtwork.complete) await keyArtwork.decode().catch(() => {});
-  await playFrames(2130, progress => {
+  keyFlight.style.setProperty('--key-size', `${size}px`);
+  keyFlight.style.setProperty('--key-y', `${slot.y}px`);
+  keyFlight.hidden = false;
+  await playFrames(2300, progress => {
     ctx.clearRect(0, 0, width, height);
-    const flight = Math.min(1, progress / .60);
-    const ease = 1 - (1 - flight) ** 1.65;
-    const insertion = Math.min(1, Math.max(0, (progress - .60) / .14));
-    const turn = Math.min(1, Math.max(0, (progress - .74) / .20));
-    const x = startX + (slot.x - startX) * ease + insertion * size * .18;
-    const tail = x - size * (.78 - insertion * .09);
+    const flight = phase(progress, 0, .49);
+    const align = smooth(phase(progress, .49, .70));
+    const insertion = smooth(phase(progress, .70, .81));
+    const turn = smooth(phase(progress, .81, .95));
+    const approachX = slot.x - size * .10;
+    const x = startX + (approachX - startX) * (1 - (1 - flight) ** 1.7) + (slot.x - approachX) * align;
+    const tail = x - size * .78 * Math.cos(align * Math.PI / 2);
+    keyFlight.style.setProperty('--key-x', `${x}px`);
+    keyFlight.style.setProperty('--key-yaw', `${align * 90}deg`);
+    keyFlight.style.setProperty('--key-roll', `${align * 28 + turn * 65}deg`);
+    keyFlight.style.setProperty('--key-depth', `${-insertion * size * .22}px`);
+    keyFlight.style.setProperty('--key-opacity', Math.min(1, (1 - progress) / .065).toString());
     const sample = Math.floor(progress * 125);
     if (sample !== lastSample && flight < 1 && tail > -20) {
       spine.push({x: tail, time: progress});
@@ -489,21 +499,6 @@ async function guideKey(dust) {
     }
     ctx.restore();
 
-    if (keyArtwork.naturalWidth && progress < .99) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, insertion ? slot.x : width, height);
-      ctx.clip();
-      ctx.translate(x, slot.y);
-      // Flip after aligning the shaft so that the bit stays below it. Flatten around the shaft to turn.
-      ctx.scale(1 - insertion * .12, -(.24 + .76 * Math.cos(turn * Math.PI * .42)));
-      ctx.rotate(uprightAngle);
-      ctx.globalAlpha = Math.min(1, (1 - progress) / .075);
-      ctx.shadowColor = '#ffd18c';
-      ctx.shadowBlur = 9;
-      ctx.drawImage(keyArtwork, -29 / 350 * size, -281 / 350 * size, size, size);
-      ctx.restore();
-    }
     if (turn > 0) {
       ctx.save();
       ctx.globalAlpha = (1 - turn) * .86;
@@ -516,6 +511,7 @@ async function guideKey(dust) {
       ctx.restore();
     }
   });
+  keyFlight.hidden = true;
   ctx.clearRect(0, 0, width, height);
 }
 
@@ -527,32 +523,51 @@ function createRefractionField(rect, center, scale) {
   const {width, height} = mapCanvas;
   const pixels = ctx.createImageData(width, height);
   const radius = Math.hypot(rect.width, rect.height) * .64;
-  const points = [];
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       const dx = x / (width - 1) * rect.width - center.x;
       const dy = y / (height - 1) * rect.height - center.y;
-      const distance = Math.hypot(dx,dy);
-      points.push({dx, dy, distance, angle:Math.atan2(dy,dx),
-        influence:Math.max(0, 1 - distance / radius)});
+      const distance = Math.hypot(dx, dy);
+      const influence = Math.max(0, 1 - distance / radius);
+      const spin = Math.atan2(dy, dx) + 4.9 * influence ** 1.54;
+      const stretch = distance * (1 + 1.30 * influence + .44 * influence ** 2);
+      const offset = (y * width + x) * 4;
+      pixels.data[offset] = 127.5 + (Math.cos(spin) * stretch - dx) * 255 / (scale * rect.width);
+      pixels.data[offset + 1] = 127.5 + (Math.sin(spin) * stretch - dy) * 255 / (scale * rect.height);
+      pixels.data[offset + 2] = 128;
+      pixels.data[offset + 3] = 255;
     }
   }
-  return (progress) => {
-    const phase = progress * progress * (3 - 2 * progress);
-    for (let i = 0; i < points.length; i++) {
-      const {dx, dy, distance, angle, influence} = points[i];
-      const spin = angle + phase * (5.8 * influence ** 1.6 + .28 * influence);
-      const stretch = distance * (1 + phase * (1.8 * influence + .52 * influence ** 2));
-      const sampledX = Math.cos(spin) * stretch;
-      const sampledY = Math.sin(spin) * stretch;
-      pixels.data[i*4] = 127.5 + (sampledX - dx) * 255 / (scale * rect.width);
-      pixels.data[i*4+1] = 127.5 + (sampledY - dy) * 255 / (scale * rect.height);
-      pixels.data[i*4+2] = 128;
-      pixels.data[i*4+3] = 255;
+  ctx.putImageData(pixels, 0, 0);
+  return mapCanvas.toDataURL('image/png');
+}
+
+function prepareVortexSky(scene) {
+  const sky = scene.querySelector('.vortex-sky');
+  const bounds = scene.getBoundingClientRect();
+  const ratio = Math.min(1, 940 / bounds.width, 920 / bounds.height);
+  sky.width = Math.max(1, Math.ceil(bounds.width * ratio));
+  sky.height = Math.max(1, Math.ceil(bounds.height * ratio));
+  const ctx = sky.getContext('2d');
+  if (!ctx) return;
+
+  const count = bounds.width > 700 ? 445 : 275;
+  for (let i = 0; i < count; i++) {
+    const x = Math.random() * sky.width;
+    const y = Math.random() * sky.height;
+    const radius = .4 + Math.random() ** 4 * 1.6;
+    ctx.globalAlpha = .23 + Math.random() ** 1.8 * .66;
+    ctx.fillStyle = i % 4 ? '#fff1ff' : i % 8 ? '#f4a7d9' : '#b4c5ff';
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    if (i % 29 === 0) {
+      ctx.globalAlpha *= .57;
+      ctx.fillRect(x - 3, y - .45, 6, .9);
+      ctx.fillRect(x - .45, y - 3, .9, 6);
     }
-    ctx.putImageData(pixels,0,0);
-    return mapCanvas.toDataURL('image/png');
-  };
+  }
+  ctx.globalAlpha = 1;
 }
 
 function paintVortexStreams(dust, center, progress) {
@@ -566,6 +581,7 @@ function paintVortexStreams(dust, center, progress) {
   const colors = ['255, 149, 203', '255, 207, 231', '225, 77, 155', '255, 241, 245'];
   ctx.save();
   ctx.globalCompositeOperation = 'screen';
+  ctx.shadowBlur = 0;
   ctx.lineCap = 'round';
   for (let i = 0; i < count; i++) {
     const phase = (i * .61803399 + progress * (.73 + (i % 5) * .05)) % 1;
@@ -604,25 +620,33 @@ function paintVortexStreams(dust, center, progress) {
 async function bendSpace(scene, dust) {
   const warp = document.getElementById('warp-strength');
   const map = document.getElementById('refraction-map');
-  const duration = 1540;
+  const duration = 1820;
   const door = scene.querySelector('.portal').getBoundingClientRect();
   const rect = scene.getBoundingClientRect();
   const center = {x: door.left + door.width / 2 - rect.left, y: door.top + door.height * .46 - rect.top};
   const scale = 2.4;
-  const render = createRefractionField(rect, center, scale);
+  const field = createRefractionField(rect, center, scale);
   const vortex = scene.querySelector('.vortex-core');
   vortex.style.setProperty('--vortex-x', `${center.x}px`);
   vortex.style.setProperty('--vortex-y', `${center.y}px`);
-  map.setAttribute('href', render(0));
-  let previousFrame = -1;
+  scene.style.setProperty('--vortex-time', `${duration}ms`);
+  map.setAttribute('href', field);
+  warp.setAttribute('scale', '0');
+  if (dust) {
+    const ratio = Math.min(1, 1260 / dust.width, 960 / dust.height);
+    dust.canvas.width = Math.ceil(dust.width * ratio);
+    dust.canvas.height = Math.ceil(dust.height * ratio);
+    dust.context.setTransform(ratio, 0, 0, ratio, 0, 0);
+  }
+  let lastFrame = -1;
   scene.classList.add('warping');
   await playFrames(duration, progress => {
+    const frame = Math.floor(progress * 68);
+    if (frame === lastFrame) return;
+    lastFrame = frame;
     paintVortexStreams(dust, center, progress);
-    const frame = Math.floor(progress * 30);
-    if (frame === previousFrame) return;
-    previousFrame = frame;
-    map.setAttribute('href', render(progress));
-    warp.setAttribute('scale', String(scale));
+    const strength = progress * progress * (3 - 2 * progress);
+    warp.setAttribute('scale', String(scale * strength));
   });
 
   const flash = document.querySelector('.portal-flash');
@@ -631,7 +655,12 @@ async function bendSpace(scene, dust) {
   const flashed = untilAnimation(flash, 'finalFlash', 600);
   document.body.classList.add('portal-passing');
   await flashed;
+  scene.hidden = true;
 }
+
+window.addEventListener('pageswap', event => {
+  if (!document.body.classList.contains('portal-passing')) event.viewTransition?.skipTransition();
+});
 
 const appPath = '/ProAni/';
 const privacyPath = '/ProAni/assets/privacy.html';
@@ -695,7 +724,9 @@ export async function openDoor(destination = appPath) {
       await guideKey(dust);
       await dissolveBindings(dust);
       const opened = untilAnimation(scene.querySelector('.leaf.right'), 'swingRight', 940);
+      clearInterval(flameTimer);
       scene.classList.add('opening');
+      prepareVortexSky(scene);
       await opened;
       await bendSpace(scene, dust);
     } catch {
