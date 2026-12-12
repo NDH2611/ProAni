@@ -35,7 +35,8 @@ function renderWishTree(rows,mount){
  let firstVacancy;
  for(let cord=0;cord<WISH_CORDS;cord++){
   const string=element('div','','wish-string');
-  string.style.setProperty('--sway-delay',`${cord*.22}s`);
+  string.style.setProperty('--sway-delay',`${(cord*.15).toFixed(2)}s`);
+  string.style.setProperty('--sway-angle',`${1.2+(cord%4)*.36}deg`);
   for(let slot=0;slot<WISH_SLOTS;slot++){
    const index=cord*WISH_SLOTS+slot;
    const wish=rows[index],hung=Boolean(wish.color);
@@ -60,7 +61,7 @@ function showWishPaper(rows,index,trigger){
  if(saving||coverBusy||$('wishBoard').querySelector('dialog[open]'))return;
  const original=rows[index];
  let editing=!original.color;
- let phase=editing?'flat':'folded';
+ let phase=editing?'flat':'open';
  const draft={...original,color:original.color||WISH_COLORS[0][0]};
  const dialog=element('dialog','','wish-dialog');
  dialog.setAttribute('aria-labelledby','wishPaperTitle');
@@ -69,26 +70,10 @@ function showWishPaper(rows,index,trigger){
  const close=wishButton('×',()=>dialog.close(),'wish-close');
  close.setAttribute('aria-label','Đóng');
  const stage=element('div','','wish-paper-stage');
- const shape=element('div','','wish-paper-shape');
+ const shape=wishButton('',()=>setPhase('open'),'wish-paper-shape');
+ shape.setAttribute('aria-label','Mở trái tim');
  shape.append(wishHeart());
- const sideButtons=[-1,1].map(side=>{
-  const sideName=side<0?'trái':'phải';
-  const handle=wishButton(side<0?'←':'→',()=>setPhase('open'),'wish-handle');
-  handle.setAttribute('aria-label',`Kéo cánh ${sideName} để mở tim`);
-  handle.dataset.side=side;
-  let start;
-  handle.addEventListener('pointerdown',event=>{
-   start=event.clientX;
-   if(handle.setPointerCapture) handle.setPointerCapture(event.pointerId);
-  });
-  handle.addEventListener('pointerup',event=>{
-   if(start!==undefined&&(event.clientX-start)*side>18)setPhase('open');
-   start=undefined;
-  });
-  handle.addEventListener('pointercancel',()=>{start=undefined;});
-  return handle;
- });
- stage.append(shape,...sideButtons);
+ stage.append(shape);
 
  const palette=element('div','','wish-colors');
  palette.setAttribute('role','group');
@@ -102,7 +87,12 @@ function showWishPaper(rows,index,trigger){
  }
 
  const inside=element('div','','wish-inside');
- const left=makeSide('trái',draft.left),right=makeSide('phải',draft.right);
+ const originalNote=[draft.left,draft.right].filter(Boolean).join('\n\n');
+ const note=element('textarea');
+ note.setAttribute('aria-label','Lời ước');
+ note.placeholder='Viết lời ước…';
+ note.maxLength=Math.max(3002,originalNote.length);
+ note.value=originalNote;
  const attachment=element('div','','wish-attachment');
  const image=element('img');
  image.alt='Ảnh ước nguyện';
@@ -110,6 +100,7 @@ function showWishPaper(rows,index,trigger){
  input.type='file';
  input.accept='image/png,image/jpeg,image/webp';
  input.hidden=true;
+ const photoActions=element('div','','wish-actions');
  const pick=wishButton('Thêm ảnh',()=>input.click());
  const clearImage=wishButton('Bỏ ảnh',()=>{delete draft.original;updateImage();});
  const notice=element('p','','wish-notice');
@@ -125,10 +116,11 @@ function showWishPaper(rows,index,trigger){
   }
   draft.original=file;
   notice.textContent='';
-  updateImage();
+  startEditing();
  });
- attachment.append(image,pick,clearImage,input);
- inside.append(left,attachment,right);
+ photoActions.append(pick,clearImage);
+ attachment.append(image,photoActions,input);
+ inside.append(attachment,note);
 
  const actions=element('div','','wish-actions');
  const fold=wishButton('Gấp thành tim',()=>{
@@ -143,12 +135,11 @@ function showWishPaper(rows,index,trigger){
   commitWish('hang');
  });
  const detach=wishButton('Gỡ xuống',()=>{
-  editing=true;
-  hang.textContent='Treo lại';
-  updatePhase();
-  if(motionAllowed()&&shape.animate)shape.animate(
-   [{transform:'translateY(-30px) rotate(-7deg)'},{transform:'translateY(0) rotate(0)'}],
+  startEditing();
+  if(motionAllowed()&&inside.animate)inside.animate(
+   [{transform:'translateY(-12px) rotate(-2deg)'},{transform:'none'}],
    {duration:430,easing:'cubic-bezier(.2,.8,.25,1)'});
+  note.focus({preventScroll:true});
  });
  const remove=wishButton('Bỏ trái tim',()=>{
   Object.assign(original,newWish());
@@ -159,24 +150,26 @@ function showWishPaper(rows,index,trigger){
  dialog.append(close,title,palette,stage,inside,notice,actions);
  $('wishBoard').append(dialog);
 
- function makeSide(label,value){
-  const field=element('textarea');
-  field.setAttribute('aria-label',`Lời ước bên ${label}`);
-  field.placeholder=`Viết bên ${label}…`;
-  field.maxLength=1500;
-  field.value=value;
-  return field;
+ function startEditing(){
+  editing=true;
+  if(original.color)hang.textContent='Treo lại';
+  updatePhase();
  }
  function captureText(){
-  draft.left=left.value.trim();
-  draft.right=right.value.trim();
+  const unchanged=note.value===originalNote;
+  draft.left=unchanged?original.left:note.value.trim();
+  draft.right=unchanged?original.right:'';
  }
  function validWish(){
   captureText();
-  if(draft.left||draft.right||draft.original)return true;
-  notice.textContent='Viết lời ước hoặc thêm một ảnh trước khi treo.';
+  if(new TextEncoder().encode(draft.left).length>12006){
+   notice.textContent='Lời ước quá dài. Hãy rút gọn trước khi treo.';
+  }else{
+   if(draft.left||draft.right||draft.original)return true;
+   notice.textContent='Viết lời ước hoặc thêm một ảnh trước khi treo.';
+  }
   setPhase('open');
-  left.focus();
+  note.focus();
   return false;
  }
  function updateColor(){
@@ -196,61 +189,59 @@ function showWishPaper(rows,index,trigger){
   dialog.dataset.phase=phase;
   palette.hidden=!editing;
   inside.hidden=phase!=='open';
-  sideButtons.forEach(handle=>{handle.hidden=phase!=='folded';});
+  shape.disabled=phase!=='folded';
   fold.hidden=phase==='folded';
   fold.textContent=phase==='flat'?'Gấp thành tim':'Gấp lại';
-  left.readOnly=right.readOnly=!editing;
-  pick.hidden=!editing;
-  attachment.hidden=!editing&&!draft.original;
+  note.readOnly=!editing;
   detach.hidden=editing||!original.color;
   remove.hidden=!editing||!original.color;
   hang.hidden=!editing||phase!=='folded';
   updateImage();
  }
+ function animateOpening(){
+  if(!motionAllowed()||!inside.animate)return;
+  inside.animate(
+   [{opacity:0,transform:'scale(.78,.9)'},{opacity:1,transform:'none'}],
+   {duration:460,easing:'cubic-bezier(.24,.72,.2,1)'});
+ }
  function setPhase(next){
   phase=next;
   updatePhase();
-  if(next==='open'&&motionAllowed()&&inside.animate){
-   const timing={duration:460,easing:'cubic-bezier(.24,.72,.2,1)'};
-   inside.animate([{opacity:0,transform:'scaleX(.58)'},{opacity:1,transform:'scaleX(1)'}],timing);
-   left.animate([{transform:'perspective(400px) rotateY(80deg)'},{transform:'rotateY(0)'}],timing);
-   right.animate([{transform:'perspective(400px) rotateY(-80deg)'},{transform:'rotateY(0)'}],timing);
-  }
-  if(next==='open')left.focus();
-  if(next==='folded')sideButtons[0].focus();
+  if(next==='open'){
+   animateOpening();
+   (editing?note:fold).focus({preventScroll:true});
+  }else if(next==='folded')shape.focus({preventScroll:true});
  }
  function commitWish(effect){
   dialog.close();
   changed();
   renderBook();
   const target=$('wishBoard').querySelector(`[data-slot="${index}"]`);
-  target?.focus();
-  if(target&&motionAllowed()&&target.animate){
-   const frames=effect==='hang'?
-    [{transform:'translateY(48px) rotate(-16deg)',opacity:0},{transform:'translateY(0) rotate(0)',opacity:1}]:
-    [{transform:'translateY(-8px)',opacity:.25},{transform:'translateY(0)',opacity:1}];
-   target.animate(frames,{duration:460,easing:'cubic-bezier(.24,.72,.2,1)'});
+  target?.focus({preventScroll:true});
+  if(!target||!motionAllowed()||!target.animate)return;
+  if(effect==='hang'){
+   target.animate(
+    [{transform:'translateY(48px) rotate(-16deg)',opacity:0},{transform:'none',opacity:1}],
+    {duration:460,easing:'cubic-bezier(.24,.72,.2,1)'});
+   return;
   }
+  const departing=wishHeart();
+  departing.style.setProperty('--wish-color',wishColor(draft.color));
+  target.append(departing);
+  const flight=departing.animate(
+   [{transform:'none',opacity:1},{transform:'translateY(30px) rotate(14deg) scale(.72)',opacity:0}],
+   {duration:380,easing:'ease-in',fill:'forwards'});
+  flight.finished.then(()=>departing.remove(),()=>departing.remove());
  }
 
  dialog.addEventListener('close',()=>{
   if(imageUrl)URL.revokeObjectURL(imageUrl);
-  delete trigger.dataset.lifted;
   dialog.remove();
   if(trigger.isConnected)trigger.focus();
  });
  updateColor();
  updatePhase();
  dialog.showModal();
- if(original.color){
-  trigger.dataset.lifted='true';
-  if(motionAllowed()&&shape.animate){
-   const from=trigger.getBoundingClientRect(),to=shape.getBoundingClientRect();
-   const x=from.left+from.width/2-to.left-to.width/2;
-   const y=from.top+from.height/2-to.top-to.height/2;
-   shape.animate([{transform:`translate(${x}px,${y}px) scale(.34)`},{transform:'none'}],
-    {duration:420,easing:'cubic-bezier(.2,.82,.25,1)'});
-  }
- }
- (phase==='folded'?sideButtons[0]:fold).focus();
+ if(original.color)animateOpening();
+ fold.focus({preventScroll:true});
 }

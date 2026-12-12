@@ -29,7 +29,7 @@ function bookFieldsValid(mixed $row,array $fields): bool {
 }
 function wishSlotValid(mixed $row): bool {
     if(!bookFieldsValid($row,['left'=>'long','right'=>'long','color'=>'short','original'=>'image']))return false;
-    if(strlen($row['left'])>6000||strlen($row['right'])>6000)return false;
+    if(strlen($row['left'])>12006||strlen($row['right'])>6000)return false;
     $hasContent=trim($row['left'])!==''||trim($row['right'])!==''||isset($row['original']);
     if($row['color']==='')return !$hasContent;
     return $hasContent&&in_array($row['color'],['rose','lilac','mint','gold','sky','peach'],true);

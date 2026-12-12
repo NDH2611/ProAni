@@ -16,11 +16,25 @@ body[data-book=wishes] #book .book-wrap::before,
 body[data-book=wishes] #book .book-wrap::after,
 body[data-book=wishes] #book .book-wrap > .page,
 body[data-book=wishes] #book .turn,
-body[data-book=wishes] #deletePage,
-body[data-book=wishes] #book .book-heading > .heart-initials {
+body[data-book=wishes] #deletePage {
   display: none !important;
 }
-body[data-book=wishes] #book.screen .book-tools #saveStatus { position: static; }
+body[data-book=wishes] #book.screen .book-tools #saveStatus {
+  position: static;
+  inset: auto;
+  transform: none;
+  margin: 0;
+  justify-self: center;
+  width: max-content;
+}
+body[data-book=wishes] #book.screen .book-tools {
+  display: grid !important;
+  grid-template-columns: repeat(4, auto);
+}
+body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -1; }
+@media (max-width: 420px) {
+  body[data-book=wishes] #book.screen .book-tools { grid-template-columns: repeat(2, auto); }
+}
 #wishBoard[hidden], .wish-dialog [hidden] { display: none !important; }
 .wish-board {
   width: 100%;
@@ -57,10 +71,10 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { position: static; 
   display: grid;
   justify-items: center;
   grid-template-rows: repeat(7, 1fr);
-  height: clamp(254px, 50dvh, 500px);
+  height: clamp(254px, 51dvh - 40px, 500px);
   padding: 6px 0 12px;
   transform-origin: 50% 0;
-  animation: wish-breeze 19s ease-in-out infinite;
+  animation: wish-breeze 23s ease-in-out infinite;
   animation-delay: var(--sway-delay);
 }
 .wish-string::before, .wish-string::after {
@@ -85,11 +99,12 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { position: static; 
   background: linear-gradient(90deg,#9f9aa9,#f1eef6,#a5a0ad);
 }
 @keyframes wish-breeze {
-  0%, 50%, 82%, 100% { rotate: 0deg; }
-  56% { rotate: 2.5deg; }
-  63% { rotate: -1.9deg; }
-  70% { rotate: 1.1deg; }
-  76% { rotate: -.5deg; }
+  0%, 31%, 79%, 100% { rotate: 0deg; }
+  39% { rotate: var(--sway-angle); }
+  48% { rotate: calc(var(--sway-angle) * -.73); }
+  56% { rotate: calc(var(--sway-angle) * .42); }
+  64% { rotate: calc(var(--sway-angle) * -.23); }
+  71% { rotate: calc(var(--sway-angle) * .09); }
 }
 #book .wish-slot {
   position: relative;
@@ -100,10 +115,21 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { position: static; 
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 8px;
   padding: 0;
   background: transparent;
   box-shadow: none;
+}
+#book button:is(.wish-slot,.wish-paper-shape) {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#book :is(.wish-slot,.wish-paper-shape)::before { content: none !important; }
+#book .wish-slot.hung:focus-visible,
+#book .wish-paper-shape:focus-visible { outline: none; }
+#book .wish-slot.hung:focus-visible .wish-heart,
+#book .wish-paper-shape:focus-visible .wish-heart {
+  filter: drop-shadow(0 0 3px #66133f) drop-shadow(0 0 6px #66133f);
 }
 #book .wish-dialog button::after, #book .wish-slot::after { content: none; }
 #book .wish-slot:not(.hung):hover::after, #book .wish-slot:not(.hung):focus-visible::after {
@@ -117,7 +143,6 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { position: static; 
   aspect-ratio: 1;
   line-height: 20px;
 }
-.wish-slot[data-lifted] .wish-heart { opacity: 0; }
 .wish-heart {
   display: block;
   position: relative;
@@ -174,7 +199,12 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { position: static; 
   height: 180px;
   perspective: 550px;
 }
-.wish-paper-shape { width: 130px; position: relative; }
+#book .wish-paper-shape {
+  width: 130px;
+  position: relative;
+  padding: 0;
+  opacity: 1;
+}
 .wish-dialog[data-phase=flat] .wish-heart::before {
   clip-path: inset(0 8% 0);
   background: linear-gradient(135deg,#fff5,transparent 47%,#573e6724 49%,transparent 51%),var(--wish-color);
@@ -195,23 +225,10 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { position: static; 
   55% { transform: rotateY(16deg) scale(.88); }
   100% { transform: rotateY(0) scale(1); }
 }
-#book .wish-handle {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 0;
-  width: 40px; height: 40px;
-  border-radius: 50%;
-  font-size: 22px;
-  cursor: grab;
-  touch-action: none;
-}
-.wish-handle[data-side="-1"] { right: calc(50% + 73px); }
-.wish-handle[data-side="1"] { left: calc(50% + 73px); }
 .wish-dialog[data-phase=open] .wish-paper-stage { display: none; }
 .wish-inside {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .86fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
   gap: 0;
   margin: 15px 0;
@@ -219,21 +236,32 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { position: static; 
   border: 1px solid color-mix(in srgb, var(--wish-color) 55%, #976d86);
   box-shadow: 0 6px 12px #65435b20;
 }
-.wish-inside:has(.wish-attachment[hidden]) { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .wish-inside textarea {
   width: 100%;
-  min-height: 140px;
+  min-height: 110px;
   padding: 10px;
   resize: vertical;
   background: transparent;
   color: inherit;
   border: 0;
+  border-top: 1px solid #82597038;
   font: 16px/1.4 "Times New Roman", Times, serif;
 }
-.wish-inside textarea:first-child { transform-origin: right center; border-right: 1px solid #82597038; }
-.wish-inside textarea:last-child { transform-origin: left center; border-left: 1px solid #82597038; }
-.wish-attachment { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; padding: 7px; }
-.wish-attachment img { display: block; width: 100%; max-height: 110px; object-fit: contain; }
+.wish-inside textarea:read-only { resize: none; }
+.wish-attachment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+}
+.wish-attachment img {
+  display: block;
+  max-width: 100%;
+  max-height: min(34dvh, 260px);
+  object-fit: contain;
+  border-radius: 6px;
+}
 #book .wish-button { min-height: 35px; padding: 6px 11px; font-size: 15px; border-radius: 7px; }
 .wish-notice { font-size: 15px; margin: 0 0 8px; }
 .wish-notice:empty { display: none; }
@@ -244,6 +272,4 @@ body.still .wish-string, body.still .wish-paper-shape, body.still .wish-heart::b
 @media (max-width: 540px) {
   body[data-book=wishes] #book.screen .book-wrap { width: 95vw !important; }
   .wish-board { padding-inline: 3px; }
-  .wish-inside { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .wish-attachment { grid-column: 1/-1; grid-row: 2; border-top: 1px solid #82597038; }
 }
