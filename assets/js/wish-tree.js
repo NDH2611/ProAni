@@ -287,18 +287,49 @@ function buildWishFolds(){
 }
 const WISH_FOLDS=buildWishFolds();
 
+function foldExtent(points){
+ const xs=points.map(([x])=>x);
+ return [Math.min(...xs),Math.max(...xs)];
+}
+
+function foldShadow(frame,index){
+ if(!frame[index]||index===0)return false;
+ if(index>=3)return true;
+ // The wing casts a shadow only when it actually overlaps the strip.
+ const [left,right]=foldExtent(frame[index]);
+ const [innerLeft,innerRight]=foldExtent(frame[0]);
+ return Math.min(right,innerRight)-Math.max(left,innerLeft)>6;
+}
+
+function foldCreaseSpan(frame,position){
+ const x=position*4;
+ const intersections=frame.slice(0,3).flatMap(points=>points.flatMap(([x1,y1],i)=>{
+  const [x2,y2]=points[(i+1)%points.length];
+  if(x<Math.min(x1,x2)||x>Math.max(x1,x2))return [];
+  if(x1===x2)return [y1,y2];
+  return [y1+(y2-y1)*(x-x1)/(x2-x1)];
+ }));
+ if(intersections.length<2)return null;
+ return [Math.min(...intersections),Math.max(...intersections)];
+}
+
 function wishFoldingDialog(onDone){
  const panel=element('section','','wish-folding');
  panel.hidden=true;
  const paper=element('div','','wish-fold-model');
  paper.setAttribute('aria-hidden','true');
- const faces=['middle','left','right','flap','flap','flap','flap','upper'].map(kind=>element('span','',`wish-fold-face wish-fold-${kind}`));
+ const faces=['middle','left','right','flap','flap','flap','flap','upper'].map(kind=>{
+  const layer=element('span','',`wish-fold-face wish-fold-${kind}`);
+  const surface=element('span','','wish-fold-surface');
+  layer.append(surface);
+  return {layer,surface};
+ });
  const creases=[25,37.5,50,62.5,75].map(position=>{
   const line=element('span','','wish-fold-crease');
   line.style.left=`${position}%`;
   return {line,position};
  });
- paper.append(...faces,...creases.map(({line})=>line));
+ paper.append(...faces.map(({layer})=>layer),...creases.map(({line})=>line));
  const hint=element('p','','wish-fold-hint');
  hint.setAttribute('role','status');
  const buttons=element('div','','wish-actions');
@@ -351,12 +382,14 @@ function wishFoldingDialog(onDone){
    const fold=WISH_FOLDS[step];
    if(motionAllowed()&&paper.animate){
     const timing={duration:auto?290:460,easing:'cubic-bezier(.24,.7,.28,1)'};
-    animations=faces.flatMap((face,index)=>{
+    paper.dataset.folding='true';
+    animations=faces.flatMap(({layer,surface},index)=>{
      const flat=fold.corner?.face===index?fold.corner.flat:null;
      const from=current[index]||flat,to=fold.pose[index]||flat;
      if(!from&&!to)return [];
-     face.hidden=false;
-     return [face.animate([
+     layer.hidden=false;
+     layer.dataset.raised=String(foldShadow(current,index)||foldShadow(fold.pose,index));
+     return [surface.animate([
       {clipPath:foldPath(from||foldPoint(to)),opacity:from?1:0},
       {clipPath:foldPath(to||foldPoint(from)),opacity:to?1:0}
      ],timing)];
@@ -380,11 +413,20 @@ function wishFoldingDialog(onDone){
  }
  function paint(frame,guides=[]){
   current=frame;
-  for(const [index,face] of faces.entries()){
-   face.hidden=!frame[index];
-   if(frame[index])face.style.clipPath=foldPath(frame[index]);
+  delete paper.dataset.folding;
+  for(const [index,{layer,surface}] of faces.entries()){
+   layer.hidden=!frame[index];
+   layer.dataset.raised=String(foldShadow(frame,index));
+   if(frame[index])surface.style.clipPath=foldPath(frame[index]);
   }
-  for(const {line,position} of creases)line.hidden=!guides.includes(position);
+  for(const {line,position} of creases){
+   const span=guides.includes(position)?foldCreaseSpan(frame,position):null;
+   line.hidden=!span;
+   if(span){
+    line.style.top=`${span[0]}%`;
+    line.style.height=`${span[1]-span[0]}%`;
+   }
+  }
  }
  function start(automatic,returnToPaper){
   auto=automatic;
