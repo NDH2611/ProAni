@@ -222,15 +222,18 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   filter: drop-shadow(0 3px 4px #59334438);
 }
 .wish-fold-model:active { cursor: grabbing; }
-.wish-fold-face,.wish-fold-creases { position: absolute; inset: 0; }
+.wish-fold-face { position: absolute; inset: 0; }
 .wish-fold-middle { background: linear-gradient(0deg,#702b4335,#fff3),var(--wish-color); }
 .wish-fold-left { background: linear-gradient(130deg,#fff6,transparent 80%),var(--wish-color); }
 .wish-fold-right { background: linear-gradient(220deg,#fff5,transparent 78%),var(--wish-color); }
 .wish-fold-flap { background: linear-gradient(160deg,#fff7,#57253e28),var(--wish-color); }
-.wish-fold-creases { opacity: 0; pointer-events: none; }
-.wish-fold-model[data-creases=fourths] .wish-fold-creases {
-  opacity: 1;
-  background: repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#66324e50 calc(25% - 1px) 25%);
+.wish-fold-crease {
+  position: absolute;
+  inset-block: 0;
+  width: 1px;
+  background: #62304b55;
+  box-shadow: 1px 0 #fff6;
+  pointer-events: none;
 }
 .wish-fold-hint { min-height: 2.5em; margin: 3px 0 8px; }
 .wish-open-sheet {
