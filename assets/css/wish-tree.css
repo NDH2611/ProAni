@@ -242,9 +242,19 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   background: var(--wish-fold-contact),linear-gradient(145deg,#fff5,transparent 55%,#67243c38),var(--wish-color);
 }
 .wish-fold-upper { z-index: 1; }
-.wish-fold-flap { z-index: 2; }
+.wish-fold-pleat { z-index: 1; }
+.wish-fold-flap,.wish-fold-corner { z-index: 2; }
 .wish-fold-flap[data-raised=true] > .wish-fold-surface {
   background: linear-gradient(145deg,#fff8,transparent 40%,#67243c43),var(--wish-color);
+}
+.wish-fold-pleat[data-raised=true],.wish-fold-corner[data-raised=true] {
+  filter: drop-shadow(0 .45px .5px #52243b53) drop-shadow(.65px 1px 1px #5c29442e);
+}
+.wish-fold-pleat[data-raised=true] > .wish-fold-surface {
+  background: linear-gradient(150deg,#fff3,transparent 48%,#67243c26),var(--wish-color);
+}
+.wish-fold-corner[data-raised=true] > .wish-fold-surface {
+  background: linear-gradient(152deg,#fff5,transparent 45%,#67243c3a),var(--wish-color);
 }
 .wish-fold-crease {
   position: absolute;
