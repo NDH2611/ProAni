@@ -117,7 +117,7 @@ function dissolveWish(target,color){
    });
    if(!visible)continue;
    const delay=(1-x/width)*270+Math.random()*145;
-   const lifetime=510+Math.random()*270;
+   const lifetime=1150+Math.random()*330;
    pieces.push({x,y,w,h,delay,lifetime,dx:28+Math.random()*36,
     dy:(y/height-.7)*48-12-Math.random()*24,star:Math.random()<.29,
     shade:shades[pieces.length%shades.length]});
@@ -134,11 +134,12 @@ function dissolveWish(target,color){
   for(const p of pieces){
    const progress=Math.max(0,(elapsed-p.delay)/p.lifetime);
    if(progress>=1)continue;
-   const x=margin+p.x+p.dx*progress,y=margin+p.y+p.dy*progress;
-   ctx.globalAlpha=(1-progress)*(1-Math.min(1,progress*4));
+   const drift=progress*(2-progress);
+   const x=margin+p.x+p.dx*drift,y=margin+p.y+p.dy*drift;
+   ctx.globalAlpha=1-Math.min(1,Math.max(0,elapsed-p.delay)/190);
    if(ctx.globalAlpha>0)ctx.drawImage(paper,p.x,p.y,p.w,p.h,x,y,p.w,p.h);
    if(progress===0)continue;
-   const glow=Math.min(1,progress*7)*(1-progress)**1.35;
+   const glow=Math.min(1,progress*7)*(1-progress)**1.12;
    const size=p.star?2.2+p.w*.38:1+p.w*.15;
    ctx.globalAlpha=glow*.7;
    ctx.fillStyle=color;
@@ -186,17 +187,34 @@ function showWishPaper(rows,index,trigger){
  });
 
  const inside=element('div','','wish-inside');
- const originalNote=[draft.left,draft.right].filter(Boolean).join('\n\n');
- const note=element(isHung?'p':'textarea',isHung?originalNote:'',isHung?'wish-note':'');
- if(!isHung){
-  note.setAttribute('aria-label','Lời ước');
-  note.placeholder='Viết lời ước…';
-  note.maxLength=3002;
-  note.value=originalNote;
- }
+ const originalNote=[draft.left,draft.right].filter(Boolean).join('\n\n').replace(/\r\n?/g,'\n');
+ const originalText={left:draft.left,right:draft.right};
+ const note=element('textarea');
+ note.setAttribute('aria-label','Lời ước');
+ note.placeholder='Viết lời ước…';
+ note.maxLength=Math.max(3002,originalNote.length);
+ note.value=originalNote;
  const attachment=element('div','','wish-attachment');
  const notice=element('p','','wish-notice');
  notice.setAttribute('role','status');
+ let lastValidNote=originalNote;
+ const noteEncoder=new TextEncoder();
+ note.addEventListener('input',()=>{
+  const text=note.value.trim();
+  if(noteEncoder.encode(text).length>12006){
+   note.value=lastValidNote;
+   notice.textContent='Lời ước đã đạt độ dài tối đa.';
+   return;
+  }
+  lastValidNote=note.value;
+  notice.textContent='';
+  if(!isHung)return;
+  const next=note.value===originalNote?originalText:{left:text,right:''};
+  if(next.left!==original.left||next.right!==original.right){
+   Object.assign(original,next);
+   changed();
+  }
+ });
  let imageUrl='';
  const photo=ProAniMedia.photoField('Thêm ảnh',file=>{
   if(!ProAniMedia.isImage(file)||!file.size||file.size>10*1024*1024){
