@@ -723,3 +723,14 @@ body[data-screen=occasion] .choice{background:linear-gradient(145deg,#fffdf8,#f9
 
 #book.screen .heading-side-heart [hidden]{display:none!important}
 #book.screen .heading-heart-fallback{font-size:var(--side);line-height:1}
+
+@media(prefers-reduced-motion:no-preference){
+ body:not(.still) #book.screen .heading-heart-fallback{animation:heading-heart-pulse 1.5s ease-in-out infinite}
+}
+@keyframes heading-heart-pulse{
+ 0%,100%{transform:scale(1)}
+ 22%{transform:scale(1.15)}
+ 40%{transform:scale(1)}
+ 55%{transform:scale(1.08)}
+ 75%{transform:scale(1)}
+}
