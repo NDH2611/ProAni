@@ -232,41 +232,62 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 }
 .wish-fold-hint { min-height: 2.5em; margin: 3px 0 8px; }
 .wish-open-sheet {
-  position: relative;
   display: grid;
-  grid-template-columns: minmax(22px, 1fr) minmax(0, 5fr) minmax(22px, 1fr);
+  grid-template-columns: minmax(0,1fr) minmax(0,3fr) minmax(0,1fr);
   align-items: center;
-  perspective: 900px;
-  margin: 15px 0;
+  width: min(100%,560px);
+  margin: 16px auto;
 }
 .wish-open-sheet .wish-inside {
-  z-index: 1;
   margin: 0;
-  background: color-mix(in srgb, var(--wish-color) 28%, #fffaf1);
+  background: color-mix(in srgb, var(--wish-color) 30%, #fffaf1);
+  border-color: color-mix(in srgb,var(--wish-color) 77%,#75435b);
+  border-inline: 0;
 }
+#book .wish-open-sheet .photo-box {
+  height: clamp(95px,20dvh,158px);
+}
+#book .wish-open-sheet .photo-box:not(.has-image) {
+  height: 44px;
+  background: transparent;
+  border-color: transparent;
+}
+#book .wish-open-sheet textarea { min-height: 76px; }
 .wish-wing {
-  min-height: 105px;
-  height: 77%;
-  transform-origin: right center;
-  clip-path: polygon(0 25%,24% 10%,67% 0,100% 12%,100% 100%,12% 73%);
-  background:
-    linear-gradient(75deg,#fff5, transparent 51%,#53283d60),
-    var(--wish-color);
+  width: 100%;
+  aspect-ratio: .60;
+  clip-path: polygon(0 23%,24% 7%,57% 3%,100% 19%,100% 98%,8% 78%);
+  background: linear-gradient(80deg,#fff5,transparent 55%,#53283d57),var(--wish-color);
 }
 .wish-wing:nth-child(3) {
-  transform-origin: left center;
-  clip-path: polygon(100% 25%,76% 10%,33% 0,0 12%,0 100%,88% 73%);
-  background: linear-gradient(-75deg,#fff5, transparent 51%,#53283d60),var(--wish-color);
+  clip-path: polygon(100% 23%,76% 7%,43% 3%,0 19%,0 98%,92% 78%);
+  background: linear-gradient(280deg,#fff5,transparent 55%,#53283d57),var(--wish-color);
 }
-.wish-opening-heart {
+.wish-slot[aria-busy=true] { z-index: 2; }
+.wish-slot[aria-busy=true] > .wish-heart { opacity: 0; }
+.wish-hinges {
   position: absolute;
-  inset: 50% auto auto 50%;
-  width: min(25vw,140px);
-  z-index: 2;
+  width: 80%;
+  max-height: 92%;
+  aspect-ratio: 1.09;
+  perspective: 300px;
   pointer-events: none;
 }
+.wish-hinge-left, .wish-hinge-right {
+  position: absolute;
+  inset: 0;
+}
+.wish-hinge-left { clip-path: inset(0 50% 0 0); transform-origin: left center; }
+.wish-hinge-right { clip-path: inset(0 0 0 50%); transform-origin: right center; }
+#book .wish-slot .wish-hinges .wish-heart { width: 100%; max-height: none; }
+.wish-hinge-ribbon {
+  position: absolute;
+  inset: 20% -10% 26%;
+  background: linear-gradient(90deg,#53283d50,transparent 28% 72%,#53283d50),var(--wish-color);
+  clip-path: polygon(0 15%,100% 0,100% 83%,0 100%);
+}
 @media (max-width: 540px) {
- .wish-open-sheet { grid-template-columns: minmax(14px, 1fr) minmax(0, 11fr) minmax(14px, 1fr); }
+ .wish-open-sheet { grid-template-columns: minmax(0,1fr) minmax(0,4fr) minmax(0,1fr); }
 }
 .wish-dialog[data-phase=open] .wish-paper-stage { display: none; }
 .wish-inside {
