@@ -97,7 +97,17 @@ function getBooksReady(){
  });
  return booksReady;
 }
-function prepareBookMedia(){for(const img of document.querySelectorAll('#book img[data-src]')){img.src=img.dataset.src;delete img.dataset.src;}}
+function prepareBookMedia(){
+ for(const img of document.querySelectorAll('#book img[data-src]')){
+  const fallback=img.parentElement.querySelector('.heading-heart-fallback');
+  if(fallback){
+   img.addEventListener('load',()=>{fallback.hidden=true;img.hidden=false;},{once:true});
+   img.addEventListener('error',()=>img.remove(),{once:true});
+  }
+  img.src=img.dataset.src;
+  delete img.dataset.src;
+ }
+}
 
 async function save(){
  if(pendingPhotos){status('Đang xử lý ảnh…');return;}if(voiceBusy()){alert('Hãy dừng ghi âm trước khi lưu.');return;}if(coverBusy||flipBusy||saving)return;

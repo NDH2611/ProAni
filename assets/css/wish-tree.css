@@ -249,12 +249,10 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   border: 1px solid color-mix(in srgb,var(--wish-color) 80%,#75435b);
   box-shadow: none;
 }
+.wish-open-sheet .wish-wing-left { transform-origin: right center; }
+.wish-open-sheet .wish-wing-right { transform-origin: left center; }
 .wish-open-sheet .wish-attachment { padding: clamp(4px,1.4cqw,8px); }
 #book .wish-open-sheet .photo-box { height: clamp(50px,18cqw,95px); }
-#book .wish-open-sheet .photo-box:not(.has-image) {
-  background: transparent;
-  border-color: transparent;
-}
 #book .wish-open-sheet textarea {
   height: clamp(46px,12cqw,70px);
   min-height: 0;
@@ -343,11 +341,13 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 }
 body.still .wish-dust { display: none; }
 .wish-attachment { padding: 10px; }
-.wish-attachment .photo-box {
-  height: clamp(115px, 30dvh, 290px);
-  border-color: #af86958c;
-  background: #fff8f5;
+#book .wish-attachment .photo-box {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
 }
+.wish-edit-sheet .wish-attachment .photo-box { height: clamp(95px,25dvh,225px); }
+.wish-edit-sheet .wish-attachment .photo-box:not(.has-image) { height: 46px; }
 #book .wish-button { min-height: 35px; padding: 6px 11px; font-size: 15px; border-radius: 7px; }
 .wish-notice { font-size: 15px; margin: 0 0 8px; }
 .wish-notice:empty { display: none; }

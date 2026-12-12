@@ -720,3 +720,6 @@ body[data-screen=login]{overflow:hidden}
 /* R33: occasion palette only; keep all other screens and effects unchanged. */
 body[data-screen=occasion]{background:radial-gradient(ellipse at 50% 46%,#fff9f3 0%,#ffe8eb 37%,#fbd2df 73%,#f5bed3 100%)}
 body[data-screen=occasion] .choice{background:linear-gradient(145deg,#fffdf8,#f9dce7);box-shadow:0 12px 48px #b85e8938,0 0 22px #fff8,inset 0 0 0 8px #ffffff80}
+
+#book.screen .heading-side-heart [hidden]{display:none!important}
+#book.screen .heading-heart-fallback{font-size:var(--side);line-height:1}

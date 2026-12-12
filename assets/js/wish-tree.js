@@ -326,6 +326,7 @@ function showWishPaper(rows,index,trigger){
  const original=rows[index];
  const isHung=Boolean(original.color);
  let folded=false;
+ let reviewingDraft=false;
  const draft={...original,color:wishColor(original.color)};
  const dialog=element('dialog','','wish-dialog');
  dialog.setAttribute('aria-labelledby','wishPaperTitle');
@@ -334,8 +335,8 @@ function showWishPaper(rows,index,trigger){
  const close=wishButton('×',dismiss,'wish-close');
  close.setAttribute('aria-label','Đóng');
  const stage=element('div','','wish-paper-stage');
- const shape=wishButton('',()=>setFolded(false),'wish-paper-shape');
- shape.setAttribute('aria-label','Mở trái tim để chỉnh sửa');
+ const shape=wishButton('',reviewDraft,'wish-paper-shape');
+ shape.setAttribute('aria-label','Mở trái tim để xem điều ước');
  shape.append(wishHeart());
  stage.append(shape);
 
@@ -403,6 +404,7 @@ function showWishPaper(rows,index,trigger){
  const game=wishButton('Minigame gấp tim',()=>startFold(false));
  const hang=wishButton('Treo điều ước',()=>{
   if(!folded)return;
+  draft.left=note.value.trim();
   Object.assign(original,draft);
   finish(true);
  });
@@ -411,13 +413,13 @@ function showWishPaper(rows,index,trigger){
   delete original.original;
   finish(false);
  });
- actions.append(...(isHung?[complete]:[quick,game,hang]));
+ const refold=wishButton('Gấp lại',refoldDraft);
+ actions.append(...(isHung?[complete]:[quick,game,refold,hang]));
  if(!isHung)dialog.append(close,title,palette,stage);
  else dialog.append(close,title);
- const wings=isHung?[wishWing('left'),wishWing('right')]:[];
+ const wings=[wishWing('left'),wishWing('right')];
  const shell=element('div','',isHung?'wish-open-sheet':'wish-edit-sheet');
- if(isHung) shell.append(wings[0],inside,wings[1]);
- else shell.append(inside);
+ shell.append(wings[0],inside,wings[1]);
  dialog.append(shell,notice,actions);
  if(!isHung)dialog.append(folding.panel);
  $('wishBoard').append(dialog);
@@ -444,6 +446,10 @@ function showWishPaper(rows,index,trigger){
  }
  function setFolded(value){
   folded=value;
+  reviewingDraft=false;
+  shell.className='wish-edit-sheet';
+  for(const wing of wings)wing.hidden=true;
+  refold.hidden=true;
   dialog.dataset.phase=value?'folded':'open';
   inside.hidden=value;
   notice.hidden=value;
@@ -453,23 +459,55 @@ function showWishPaper(rows,index,trigger){
   hang.hidden=!value;
   (value?shape:note).focus({preventScroll:true});
  }
+ function animatePaperSpread(closing){
+  if(!motionAllowed()||!shell.animate)return;
+  const timing={
+   duration:closing?260:440,
+   direction:closing?'reverse':'normal',
+   easing:'cubic-bezier(.23,.7,.28,1)',
+   fill:closing?'forwards':'none'
+  };
+  const offset=inside.offsetWidth/2;
+  const folds=wings.map((wing,i)=>wing.animate([
+   {transform:`translateX(${i===0?offset:-offset}px) rotateY(${i===0?34:-34}deg) scale(.62)`},
+   {transform:'none'}
+  ],timing));
+  const center=inside.animate([
+   {transform:'scaleX(0)',opacity:0},{transform:'none',opacity:1}
+  ],timing);
+  return [...folds,center];
+ }
+ function reviewDraft(){
+  if(!folded||reviewingDraft)return;
+  reviewingDraft=true;
+  stage.hidden=true;
+  inside.hidden=notice.hidden=refold.hidden=false;
+  shell.className='wish-open-sheet';
+  for(const wing of wings)wing.hidden=false;
+  animatePaperSpread(false);
+  refold.focus({preventScroll:true});
+ }
+ async function refoldDraft(){
+  if(dialog.inert||!reviewingDraft)return;
+  const animations=animatePaperSpread(true);
+  if(animations){
+   dialog.inert=true;
+   await Promise.allSettled(animations.map(animation=>animation.finished));
+   for(const animation of animations)animation.cancel();
+   dialog.inert=false;
+  }
+  if(dialog.open)setFolded(true);
+ }
  async function dismiss(){
   if(dialog.inert)return;
-  if(isHung&&motionAllowed()&&shell.animate){
-   dialog.inert=true;
-   const timing={duration:260,easing:'ease-in',fill:'forwards'};
-   const halfWidth=inside.offsetWidth/2;
-   const folds=wings.map((wing,i)=>wing.animate([
-    {transform:'none'},
-    {transform:`translateX(${i===0?halfWidth:-halfWidth}px) rotateY(${i===0?34:-34}deg)`}
-   ],timing));
-   const center=inside.animate([
-    {transform:'none',opacity:1},{transform:'scaleX(0)',opacity:0}
-   ],timing);
-   await Promise.allSettled([...folds,center].map(animation=>animation.finished));
-   if(!dialog.open)return;
+  if(isHung||reviewingDraft){
+   const animations=animatePaperSpread(true);
+   if(animations){
+    dialog.inert=true;
+    await Promise.allSettled(animations.map(animation=>animation.finished));
+   }
   }
-  dialog.close('dismiss');
+  if(dialog.open)dialog.close('dismiss');
  }
  dialog.addEventListener('cancel',event=>{
   event.preventDefault();
