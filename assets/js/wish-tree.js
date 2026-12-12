@@ -10,7 +10,7 @@ const newWish=()=>({left:'',right:'',color:''});
 const newWishTree=()=>Array.from({length:WISH_CORDS*WISH_SLOTS},newWish);
 const wishColor=color=>/^#[0-9a-f]{6}$/i.test(color)?color:(WISH_COLORS[color]||WISH_COLORS.rose);
 
-const WISH_HEART_OUTLINE='M50 22 C39 4 24 0 13 9 C2 17 0 32 5 46 C11 65 27 83 50 98 C73 83 89 65 95 46 C100 32 98 17 87 9 C76 0 61 4 50 22 Z';
+const WISH_HEART_OUTLINE='M50 17 L36 5 L19 3 L8 12 L2 29 L8 51 L50 97 L92 51 L98 29 L92 12 L81 3 L64 5 Z';
 const WISH_HEART_MASK=`url("data:image/svg+xml,${encodeURIComponent(
  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${WISH_HEART_OUTLINE}"/></svg>`
 )}")`;
@@ -266,6 +266,25 @@ function wishFoldingDialog(onDone){
  return {panel,start,stop};
 }
 
+function animateWishHinges(ribbon,left,right,closing=false){
+ const timing={
+  duration:closing?390:560,
+  direction:closing?'reverse':'normal',
+  easing:'cubic-bezier(.24,.74,.24,1)',
+  fill:closing?'forwards':'none'
+ };
+ const wings=[left,right].map((half,i)=>{
+  const direction=i===0?-1:1;
+  return half.animate([
+   {transform:'none'},
+   {transform:`translateX(${direction*28}%) rotateY(${direction*38}deg)`,offset:.58},
+   {transform:`translateX(${direction*46}%)`}
+  ],timing);
+ });
+ const middle=ribbon.animate([{transform:'scaleX(0)',opacity:0},{transform:'none',opacity:1}],timing);
+ return Promise.allSettled([...wings,middle].map(animation=>animation.finished));
+}
+
 async function openHungWish(rows,index,button){
  if(saving||coverBusy||$('wishBoard').querySelector('.wish-hinges,dialog[open]'))return;
  const hinge=element('span','','wish-hinges');
@@ -277,28 +296,27 @@ async function openHungWish(rows,index,button){
  button.setAttribute('aria-expanded','true');
  const restore=()=>{
   hinge.remove();
+  button.removeAttribute('aria-busy');
   button.setAttribute('aria-expanded','false');
  };
 
  if(motionAllowed()&&button.animate){
   button.setAttribute('aria-busy','true');
-  const timing={duration:560,easing:'cubic-bezier(.24,.74,.24,1)'};
-  const wings=[left,right].map((half,i)=>{
-   const direction=i===0?-1:1;
-   return half.animate([
-    {transform:'none'},
-    {transform:`translateX(${direction*66}%) rotateY(${direction*40}deg)`,offset:.60},
-    {transform:`translateX(${direction*105}%)`}
-   ],timing);
-  });
-  const middle=ribbon.animate([{transform:'scaleX(0)',opacity:0},{transform:'none',opacity:1}],timing);
-  await Promise.allSettled([...wings,middle].map(animation=>animation.finished));
+  await animateWishHinges(ribbon,left,right);
   button.removeAttribute('aria-busy');
  }
-
  if(button.isConnected&&$('book').classList.contains('active')){
   const dialog=showWishPaper(rows,index,button);
-  if(dialog){dialog.addEventListener('close',restore,{once:true});return;}
+  if(dialog){
+   dialog.addEventListener('close',async()=>{
+    if(dialog.returnValue==='dismiss'&&button.isConnected&&motionAllowed()&&button.animate){
+     button.setAttribute('aria-busy','true');
+     await animateWishHinges(ribbon,left,right,true);
+    }
+    restore();
+   },{once:true});
+   return;
+  }
  }
  restore();
 }
@@ -313,7 +331,7 @@ function showWishPaper(rows,index,trigger){
  dialog.setAttribute('aria-labelledby','wishPaperTitle');
  const title=element('h2','Điều ước');
  title.id='wishPaperTitle';
- const close=wishButton('×',()=>dialog.close(),'wish-close');
+ const close=wishButton('×',dismiss,'wish-close');
  close.setAttribute('aria-label','Đóng');
  const stage=element('div','','wish-paper-stage');
  const shape=wishButton('',()=>setFolded(false),'wish-paper-shape');
@@ -435,6 +453,29 @@ function showWishPaper(rows,index,trigger){
   hang.hidden=!value;
   (value?shape:note).focus({preventScroll:true});
  }
+ async function dismiss(){
+  if(dialog.inert)return;
+  if(isHung&&motionAllowed()&&shell.animate){
+   dialog.inert=true;
+   const timing={duration:260,easing:'ease-in',fill:'forwards'};
+   const halfWidth=inside.offsetWidth/2;
+   const folds=wings.map((wing,i)=>wing.animate([
+    {transform:'none'},
+    {transform:`translateX(${i===0?halfWidth:-halfWidth}px) rotateY(${i===0?34:-34}deg)`}
+   ],timing));
+   const center=inside.animate([
+    {transform:'none',opacity:1},{transform:'scaleX(0)',opacity:0}
+   ],timing);
+   await Promise.allSettled([...folds,center].map(animation=>animation.finished));
+   if(!dialog.open)return;
+  }
+  dialog.close('dismiss');
+ }
+ dialog.addEventListener('cancel',event=>{
+  event.preventDefault();
+  dismiss();
+ });
+
  function finish(hanging){
   dialog.close('commit');
   changed();

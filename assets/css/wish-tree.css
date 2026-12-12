@@ -115,6 +115,7 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   min-height: 0;
   display: grid;
   place-items: center;
+  overflow: visible;
   border: 0;
   padding: 0;
   background: transparent;
@@ -232,10 +233,10 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 .wish-fold-hint { min-height: 2.5em; margin: 3px 0 8px; }
 .wish-open-sheet {
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,2.45fr) minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr) minmax(0,1.75fr) minmax(0,1fr);
   align-items: center;
   container-type: inline-size;
-  width: min(100%,560px);
+  width: min(100%,500px);
   margin: 16px auto;
 }
 .wish-open-sheet .wish-inside {
@@ -246,9 +247,8 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   box-shadow: none;
 }
 .wish-open-sheet .wish-attachment { padding: clamp(4px,1.4cqw,8px); }
-#book .wish-open-sheet .photo-box { height: clamp(52px,21cqw,118px); }
+#book .wish-open-sheet .photo-box { height: clamp(50px,18cqw,95px); }
 #book .wish-open-sheet .photo-box:not(.has-image) {
-  height: 39px;
   background: transparent;
   border-color: transparent;
 }
@@ -256,6 +256,7 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   height: clamp(46px,12cqw,70px);
   min-height: 0;
   padding: 6px 9px;
+  resize: none;
 }
 .wish-wing {
   display: block;
@@ -292,16 +293,16 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 .wish-hinges .wish-wing-left {
   left: 0;
   transform-origin: right center;
-  transform: translateX(-105%);
+  transform: translateX(-46%);
 }
 .wish-hinges .wish-wing-right {
   right: 0;
   transform-origin: left center;
-  transform: translateX(105%);
+  transform: translateX(46%);
 }
 .wish-hinge-ribbon {
   position: absolute;
-  inset: 27% -3% 22%;
+  inset: 27% 26% 22%;
   background: linear-gradient(90deg,#53283d50,transparent 20% 80%,#53283d50),var(--wish-color);
 }
 .wish-dialog[data-phase=open] .wish-paper-stage { display: none; }
