@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createHash} from 'node:crypto';
-const tokens=JSON.parse(readFileSync(process.argv[2],'utf8'));const base='http://127.0.0.1:18081/ProAni/';let passed=0;
+const tokens=JSON.parse(readFileSync(process.argv[2],'utf8'));const base=process.argv[3]||'http://127.0.0.1:18082/ProAni/';let passed=0;
 const ok=(name,fn)=>{fn();console.log('PASS '+name);passed++;};
 const auth=(u,p=tokens[u])=>'Basic '+Buffer.from(u+':'+p).toString('base64');
 const call=(path,options={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(30000),...options});
@@ -25,8 +25,39 @@ r=await call('api/v1/media/upload',{method:'POST',headers:{...a.headers(),'x-csr
 r=await call('api/v1/media/upload',{method:'POST',headers:a.headers(),body:form()});const j=await r.json();ok('original upload through gate',()=>{assert.equal(r.status,200);assert.equal(j.data.url,'api/v1/media/file?id='+hash);});
 r=await call(j.data.url,{headers:b.headers()});const bytes=Buffer.from(await r.arrayBuffer());ok('second account receives exact original',()=>{assert.equal(r.status,200);assert.deepEqual(bytes,png);assert.equal(r.headers.get('cache-control'),'no-store');});
 r=await call(j.data.url,{headers:{authorization:auth('hoa')}});ok('media requires inner session',()=>assert.equal(r.status,401));
+const blankWish={left:'',right:'',color:''};
+const wishPath='books/wishes';
+let wishSnapshot;
+r=await a.request(wishPath);
+ok('wish tree starts empty',()=>assert.equal(r.status,200));
+wishSnapshot=(await r.json()).data;
+assert.equal(wishSnapshot.rows,null);
+assert.equal(wishSnapshot.revision,0);
+const slots=Array.from({length:63},(_,i)=>({
+ id:(i+1).toString(16).padStart(32,'0'), version:0, action:'put',
+ row:i===22?{left:'Điều ước bên trái',right:'Lời nhắn bên phải',color:'mint',original:j.data.url}:{...blankWish}
+}));
+r=await a.request(wishPath,{initialize:true,ops:slots});
+ok('wish tree stores 63 slots',()=>assert.equal(r.status,200));
+wishSnapshot=(await r.json()).data;
+assert.equal(wishSnapshot.rows.length,63);
+assert.deepEqual(wishSnapshot.rows[22],slots[22].row);
+r=await b.request(wishPath);
+assert.equal(r.status,200);
+const secondWishSnapshot=(await r.json()).data;
+ok('other account reloads folded wish with its image',()=>assert.deepEqual(secondWishSnapshot.rows[22],slots[22].row));
+const slot=secondWishSnapshot.pages[22];
+r=await b.request(wishPath,{initialize:false,ops:[{...slot,action:'put',row:blankWish}]});
+assert.equal(r.status,200);
+r=await a.request(wishPath);
+assert.equal(r.status,200);
+wishSnapshot=(await r.json()).data;
+ok('removing a wish restores the slot',()=>{
+ assert.equal(wishSnapshot.rows.length,63);
+ assert.deepEqual(wishSnapshot.rows[22],blankWish);
+});
 r=await b.request('privacy/state',consent(false));assert.equal(r.status,200);const wa=await a.request('books/diary'),wb=await b.request('books/diary');ok('withdrawal blocks both users',()=>{assert.equal(wa.status,403);assert.equal(wb.status,403)});
 r=await call(j.data.url,{headers:a.headers()});ok('withdrawal blocks media',()=>assert.equal(r.status,403));
 r=await a.request('privacy/export',{scope:'shared-books'});ok('withdrawal blocks shared export',()=>assert.equal(r.status,403));
 r=await b.request('privacy/state',consent(true));assert.equal(r.status,200);r=await a.request('privacy/export',{scope:'shared-books'});ok('explicit renewed consent enables export',()=>assert.equal(r.status,200));
-assert.equal(passed,25);console.log(`TOTAL: ${passed}/25 authenticated fixture HTTP checks PASS`);
+assert.equal(passed,29);console.log(`TOTAL: ${passed}/29 authenticated fixture HTTP checks PASS`);
