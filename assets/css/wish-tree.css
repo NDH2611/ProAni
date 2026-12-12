@@ -213,22 +213,24 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 .wish-folding { margin: 8px 0; perspective: 720px; }
 .wish-folding .wish-actions + .wish-actions { margin-top: 10px; }
 .wish-fold-model {
-  width: min(58vw, 215px);
-  aspect-ratio: 1;
-  margin: 12px auto 0;
-  background:
-    linear-gradient(90deg, transparent 49%, #75415e38 50%, transparent 51%),
-    linear-gradient(0deg, transparent 35%, #75415e35 36%, transparent 37% 63%, #fff7 64%, transparent 65%),
-    linear-gradient(145deg, #fff7, transparent 45%, #6b2c493f),
-    var(--wish-color);
+  position: relative;
+  width: min(70vw,400px);
+  aspect-ratio: 4;
+  margin: 26px auto 14px;
   touch-action: none;
   cursor: grab;
+  filter: drop-shadow(0 3px 4px #59334438);
 }
 .wish-fold-model:active { cursor: grabbing; }
-.wish-fold-model[data-fold="4"],
-.wish-fold-model[data-fold="5"],
-.wish-fold-model[data-fold="6"] {
-  background: linear-gradient(145deg,#fff6 27%, transparent 28% 57%,#6b2c493f 58%),var(--wish-color);
+.wish-fold-face,.wish-fold-creases { position: absolute; inset: 0; }
+.wish-fold-middle { background: linear-gradient(0deg,#702b4335,#fff3),var(--wish-color); }
+.wish-fold-left { background: linear-gradient(130deg,#fff6,transparent 80%),var(--wish-color); }
+.wish-fold-right { background: linear-gradient(220deg,#fff5,transparent 78%),var(--wish-color); }
+.wish-fold-flap { background: linear-gradient(160deg,#fff7,#57253e28),var(--wish-color); }
+.wish-fold-creases { opacity: 0; pointer-events: none; }
+.wish-fold-model[data-creases=fourths] .wish-fold-creases {
+  opacity: 1;
+  background: repeating-linear-gradient(90deg,transparent 0 calc(25% - 1px),#66324e50 calc(25% - 1px) 25%);
 }
 .wish-fold-hint { min-height: 2.5em; margin: 3px 0 8px; }
 .wish-open-sheet {

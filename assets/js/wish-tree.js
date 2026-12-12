@@ -167,21 +167,63 @@ function dissolveWish(target,color){
  draw(start);
 }
 
+// Geometry is measured on a 4:1 strip. The wings and the two crease flaps
+// move independently, keeping the message strip in place until the last fold.
+const foldRect=(x1,y1,x2,y2)=>[[x1,y1],[(x1+x2)/2,y1],[x2,y1],[x2,y2],[x1,y2],[x1,(y1+y2)/2]];
+const foldMirror=points=>points.map(([x,y])=>[400-x,y]);
+const foldShift=(points,delta)=>points.map(([x,y])=>[x+delta,y]);
+const foldPath=points=>`polygon(${points.map(([x,y])=>`${x/4}% ${y}%`).join(',')})`;
+const foldBlank=foldRect(200,50,200,50);
+const foldLeftSquare=foldRect(0,0,100,100);
+const foldRightSquare=foldMirror(foldLeftSquare);
+const foldLeftPoint=[[12,21],[37,0],[66,0],[75,100],[14,57],[12,39]];
+const foldLeftHeart=[[13,22],[29,6],[50,4],[66,17],[66,97],[15,55]];
+const foldRightHeart=foldMirror(foldLeftHeart);
+const foldLeftCorner=[[19,22],[33,7],[50,7],[57,21],[44,29],[33,22]];
+const foldRightCorner=foldMirror(foldLeftCorner);
+const foldState=(left,right,center=foldRect(100,0,300,100),flapLeft=foldBlank,flapRight=foldBlank)=>
+ [center,left,right,flapLeft,flapRight];
+const WISH_FLAT=foldState(foldLeftSquare,foldRightSquare);
+const WISH_PLEATED=foldState(foldRect(19,0,117,100),foldMirror(foldRect(19,0,117,100)),
+ foldRect(105,0,295,100),foldRect(111,2,140,98),foldRect(260,2,289,98));
+const WISH_FLATTENED=foldState(foldLeftSquare,foldRightSquare,
+ foldRect(94,24,306,77),foldRect(81,13,114,87),foldRect(286,13,319,87));
+const WISH_STRIP=foldRect(62,22,338,74);
 const WISH_FOLDS=[
- {label:'Tạo nếp giữa',hint:'Vuốt giấy lên để lấy nếp giữa.',direction:'up',axis:'X',shape:'50% 28%,25% 28%,2% 28%,2% 41%,2% 61%,2% 75%,50% 75%,98% 75%,98% 61%,98% 41%,98% 28%,75% 28%'},
- {label:'Gập mép trên xuống',hint:'Vuốt xuống để đưa mép trên về nếp giữa.',direction:'down',axis:'X',shape:'50% 35%,25% 35%,2% 35%,2% 42%,2% 63%,2% 75%,50% 75%,98% 75%,98% 63%,98% 42%,98% 35%,75% 35%'},
- {label:'Gập mép dưới lên',hint:'Vuốt lên để tạo dải giấy giữ lời ước.',direction:'up',axis:'X',shape:'50% 35%,25% 35%,2% 35%,2% 42%,2% 56%,2% 64%,50% 64%,98% 64%,98% 56%,98% 42%,98% 35%,75% 35%'},
- {label:'Gấp cánh trái',hint:'Vuốt sang phải để ép cánh trái vào giữa.',direction:'right',axis:'Y',shape:'50% 31%,35% 14%,17% 15%,8% 28%,9% 53%,21% 67%,50% 88%,98% 62%,98% 56%,98% 42%,98% 35%,75% 35%'},
- {label:'Gấp cánh phải',hint:'Vuốt sang trái để gập cánh còn lại.',direction:'left',axis:'Y',shape:'50% 29%,35% 14%,17% 15%,8% 28%,9% 53%,21% 67%,50% 91%,79% 67%,91% 53%,92% 28%,83% 15%,65% 14%'},
- {label:'Miết góc thành trái tim',hint:'Vuốt xuống để miết phẳng hai góc giấy.',direction:'down',axis:'X',shape:'50% 27%,35% 13%,20% 13%,9% 22%,5% 40%,13% 58%,50% 95%,87% 58%,95% 40%,91% 22%,80% 13%,65% 13%'}
+ {label:'Chia dải giấy thành bốn ô',hint:'Tạo nếp giữa rồi gập hai đầu vào nếp đó. Mở ra để thấy bốn ô.',direction:'left',crease:'fourths',
+  frames:[foldState(foldLeftSquare,foldRect(0,9,100,91),foldRect(100,0,200,100)),
+   foldState(foldRect(99,4,197,96),foldRect(203,4,301,96)),WISH_FLAT]},
+ {label:'Gấp nếp ở hai đầu',hint:'Tạo nếp phụ ở ô sát giữa rồi gấp phần ngoài vào trong. Làm lần lượt từ phải sang trái.',direction:'left',
+  frames:[foldState(foldLeftSquare,foldMirror(foldRect(36,3,120,97)),foldRect(100,0,300,100),
+   foldBlank,foldRect(260,2,286,98)),WISH_PLEATED]},
+ {label:'Lật giấy và gập góc trong',hint:'Lật mặt giấy, gập các góc của hai lớp trên để tạo nếp tam giác.',direction:'up',flip:true,
+  frames:[foldState(foldLeftSquare,foldRightSquare,foldRect(100,0,300,100),
+   [[84,0],[100,0],[117,17],[107,36],[91,30],[82,18]],
+   [[285,77],[302,61],[318,76],[317,100],[298,100],[290,90]])]},
+ {label:'Mở nếp và ép phẳng phần giữa',hint:'Kéo hai góc đã gấp ra, miết dải giữa và lật lại.',direction:'down',flip:true,
+  frames:[WISH_FLATTENED]},
+ {label:'Gập hai ô đầu dải',hint:'Gập đôi ô phải theo chiều dọc, làm tương tự với ô trái rồi lật giấy.',direction:'left',flip:true,
+  frames:[foldState(foldLeftSquare,foldMirror(foldRect(12,0,65,100)),foldRect(52,22,348,76)),
+   foldState(foldRect(12,0,65,100),foldMirror(foldRect(12,0,65,100)),foldRect(56,22,344,76))]},
+ {label:'Tạo góc cho nửa phải',hint:'Gập góc dưới theo đường chéo, rồi gập các góc trên của nửa phải.',direction:'up',
+  frames:[foldState(foldRect(12,0,65,100),foldMirror(foldLeftPoint),WISH_STRIP),
+   foldState(foldRect(12,0,65,100),foldRightHeart,WISH_STRIP,foldBlank,foldRightCorner)]},
+ {label:'Tạo góc cho nửa trái',hint:'Lặp lại các nếp chéo và góc trên để hai nửa đối xứng.',direction:'right',
+  frames:[foldState(foldLeftPoint,foldRightHeart,WISH_STRIP,foldBlank,foldRightCorner),
+   foldState(foldLeftHeart,foldRightHeart,WISH_STRIP,foldLeftCorner,foldRightCorner)]},
+ {label:'Khép tim quanh lời ước',hint:'Gập dải giữa từ phải rồi từ trái để hai mép tim gặp nhau.',direction:'left',
+  frames:[foldState(foldLeftHeart,foldShift(foldRightHeart,-134),foldRect(62,22,204,74)),
+   foldState(foldShift(foldLeftHeart,134),foldShift(foldRightHeart,-134),foldRect(200,22,200,74))]}
 ];
-const WISH_FLAT='50% 5%,25% 5%,2% 5%,2% 28%,2% 62%,2% 96%,50% 96%,98% 96%,98% 62%,98% 28%,98% 5%,75% 5%';
 
 function wishFoldingDialog(onDone){
  const panel=element('section','','wish-folding');
  panel.hidden=true;
  const paper=element('div','','wish-fold-model');
  paper.setAttribute('aria-hidden','true');
+ const faces=['middle','left','right','flap','flap'].map(kind=>element('span','',`wish-fold-face wish-fold-${kind}`));
+ const creases=element('span','','wish-fold-creases');
+ paper.append(...faces,creases);
  const hint=element('p','','wish-fold-hint');
  hint.setAttribute('role','status');
  const buttons=element('div','','wish-actions');
@@ -191,7 +233,8 @@ function wishFoldingDialog(onDone){
  controls.append(back);
  buttons.append(next);
  panel.append(paper,hint,buttons,controls);
- let step=0,session=0,busy=false,auto=false,animation,onBack;
+ let step=0,session=0,busy=false,auto=false,onBack;
+ let current=WISH_FLAT,animations=[];
  let startGesture;
  paper.addEventListener('pointerdown',event=>{
   if(auto||busy||!event.isPrimary)return;
@@ -216,7 +259,8 @@ function wishFoldingDialog(onDone){
  }
  function stop(notify=true){
   session++;
-  animation?.cancel();
+  for(const motion of animations)motion.cancel();
+  animations=[];
   busy=false;
   panel.hidden=true;
   startGesture=undefined;
@@ -229,19 +273,19 @@ function wishFoldingDialog(onDone){
   const run=session;
   do {
    const fold=WISH_FOLDS[step];
-   const prior=step?WISH_FOLDS[step-1].shape:WISH_FLAT;
-   const from=`polygon(${prior})`,to=`polygon(${fold.shape})`;
-   if(motionAllowed()&&paper.animate){
-    const angle=['up','left'].includes(fold.direction)?-44:44;
-    animation=paper.animate([
-     {clipPath:from,transform:'none'},
-     {clipPath:to,transform:`rotate${fold.axis}(${angle}deg)`,offset:.62},
-     {clipPath:to,transform:'none'}
-    ],{duration:auto?360:540,easing:'cubic-bezier(.2,.58,.26,1)'});
-    try{await animation.finished;}catch{return;}
+   for(const [frameIndex,nextFrame] of fold.frames.entries()){
+    if(motionAllowed()&&paper.animate){
+     const timing={duration:auto?225:420,easing:'cubic-bezier(.24,.7,.28,1)'};
+     animations=faces.map((face,index)=>face.animate(
+      [{clipPath:foldPath(current[index])},{clipPath:foldPath(nextFrame[index])}],timing));
+     if(fold.flip&&frameIndex===0)animations.push(paper.animate(
+      [{transform:'none'},{transform:'perspective(600px) rotateX(76deg)'},{transform:'none'}],timing));
+     await Promise.allSettled(animations.map(motion=>motion.finished));
+    }
+    if(run!==session)return;
+    paint(nextFrame);
    }
-   if(run!==session)return;
-   paper.style.clipPath=to;
+   paper.dataset.creases=fold.crease||'none';
    paper.dataset.fold=++step;
    status();
   }while(auto&&step<WISH_FOLDS.length);
@@ -250,12 +294,17 @@ function wishFoldingDialog(onDone){
   if(step===WISH_FOLDS.length){stop(false);onDone();}
   else next.focus({preventScroll:true});
  }
+ function paint(frame){
+  current=frame;
+  for(const [index,face] of faces.entries())face.style.clipPath=foldPath(frame[index]);
+ }
  function start(automatic,returnToPaper){
   auto=automatic;
   onBack=returnToPaper;
   step=0;
   paper.dataset.fold=0;
-  paper.style.clipPath=`polygon(${WISH_FLAT})`;
+  paper.dataset.creases='none';
+  paint(WISH_FLAT);
   panel.hidden=false;
   next.hidden=auto;
   next.disabled=false;
