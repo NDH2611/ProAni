@@ -2,14 +2,13 @@
 
 const WISH_CORDS=9;
 const WISH_SLOTS=7;
-const WISH_COLORS=[
- ['rose','Hồng phấn','#ed91a3'], ['lilac','Tím nhạt','#b49cd7'],
- ['mint','Xanh bạc hà','#8bc4ad'], ['gold','Vàng kem','#efcb79'],
- ['sky','Xanh da trời','#92b9dc'], ['peach','Cam đào','#efa68d']
-];
+const WISH_COLORS={
+ rose:'#ed91a3',lilac:'#b49cd7',mint:'#8bc4ad',
+ gold:'#efcb79',sky:'#92b9dc',peach:'#efa68d'
+};
 const newWish=()=>({left:'',right:'',color:''});
 const newWishTree=()=>Array.from({length:WISH_CORDS*WISH_SLOTS},newWish);
-const wishColor=(name)=>WISH_COLORS.find(([color])=>color===name)?.[2]||WISH_COLORS[0][2];
+const wishColor=color=>/^#[0-9a-f]{6}$/i.test(color)?color:(WISH_COLORS[color]||WISH_COLORS.rose);
 
 function wishHeart(){
  const heart=element('span','','wish-heart');
@@ -63,12 +62,42 @@ function renderWishTree(rows,mount){
  return board;
 }
 
+function dissolveWish(target,color){
+ const dust=element('span','','wish-dust');
+ dust.setAttribute('aria-hidden','true');
+ const heart=wishHeart();
+ heart.style.setProperty('--wish-color',color);
+ dust.append(heart);
+ target.append(dust);
+
+ const animations=[heart.animate(
+  [{opacity:1,transform:'scale(1)'},{opacity:.55,offset:.35},{opacity:0,transform:'scale(.74)'}],
+  {duration:600,easing:'ease-out',fill:'forwards'})];
+ const shades=[color,'#ffe6f0','#fff7d8','#fff'];
+ for(let i=0;i<24;i++){
+  const star=element('i','','media-trail-particle wish-spark');
+  const angle=i*2.39996;
+  const radius=18+Math.random()*48;
+  const x=Math.cos(angle),y=Math.sin(angle);
+  star.style.left=`${50+x*(10+Math.random()*23)}%`;
+  star.style.top=`${48+y*(10+Math.random()*22)}%`;
+  star.style.color=shades[i%shades.length];
+  dust.append(star);
+  animations.push(star.animate([
+   {opacity:0,transform:'translate(-50%,-50%) scale(.25)'},
+   {opacity:1,offset:.24},
+   {opacity:0,transform:`translate(${x*radius}px,${y*radius-19}px) rotate(${i*23}deg) scale(.15)`}
+  ],{duration:560+Math.random()*330,delay:Math.random()*120,easing:'ease-out',fill:'both'}));
+ }
+ Promise.allSettled(animations.map(animation=>animation.finished)).then(()=>dust.remove());
+}
+
 function showWishPaper(rows,index,trigger){
  if(saving||coverBusy||$('wishBoard').querySelector('dialog[open]'))return;
  const original=rows[index];
- let editing=!original.color;
- let phase=editing?'flat':'open';
- const draft={...original,color:original.color||WISH_COLORS[0][0]};
+ const isHung=Boolean(original.color);
+ let folded=false;
+ const draft={...original,color:wishColor(original.color)};
  const dialog=element('dialog','','wish-dialog');
  dialog.setAttribute('aria-labelledby','wishPaperTitle');
  const title=element('h2','Điều ước');
@@ -76,29 +105,32 @@ function showWishPaper(rows,index,trigger){
  const close=wishButton('×',()=>dialog.close(),'wish-close');
  close.setAttribute('aria-label','Đóng');
  const stage=element('div','','wish-paper-stage');
- const shape=wishButton('',()=>setPhase('open'),'wish-paper-shape');
- shape.setAttribute('aria-label','Mở trái tim');
+ const shape=wishButton('',()=>setFolded(false),'wish-paper-shape');
+ shape.setAttribute('aria-label','Mở trái tim để chỉnh sửa');
  shape.append(wishHeart());
  stage.append(shape);
 
- const palette=element('div','','wish-colors');
- palette.setAttribute('role','group');
- palette.setAttribute('aria-label','Màu giấy');
- for(const [color,label,value] of WISH_COLORS){
-  const swatch=wishButton('',()=>{draft.color=color;updateColor();},'wish-swatch');
-  swatch.dataset.color=color;
-  swatch.style.setProperty('--swatch',value);
-  swatch.setAttribute('aria-label',label);
-  palette.append(swatch);
- }
+ const color=element('input','','wish-color-input');
+ color.type='color';
+ color.value=draft.color;
+ color.setAttribute('aria-label','Chọn màu giấy RGB');
+ color.title='Chọn màu giấy';
+ const palette=element('label','','wish-color-picker');
+ palette.append(color);
+ color.addEventListener('input',()=>{
+  draft.color=color.value;
+  updateColor();
+ });
 
  const inside=element('div','','wish-inside');
  const originalNote=[draft.left,draft.right].filter(Boolean).join('\n\n');
- const note=element('textarea');
- note.setAttribute('aria-label','Lời ước');
- note.placeholder='Viết lời ước…';
- note.maxLength=Math.max(3002,originalNote.length);
- note.value=originalNote;
+ const note=element(isHung?'p':'textarea',isHung?originalNote:'',isHung?'wish-note':'');
+ if(!isHung){
+  note.setAttribute('aria-label','Lời ước');
+  note.placeholder='Viết lời ước…';
+  note.maxLength=3002;
+  note.value=originalNote;
+ }
  const attachment=element('div','','wish-attachment');
  const notice=element('p','','wish-notice');
  notice.setAttribute('role','status');
@@ -108,140 +140,89 @@ function showWishPaper(rows,index,trigger){
    notice.textContent='Chọn ảnh PNG, JPG hoặc WebP có dung lượng tối đa 10 MB.';
    return;
   }
-  draft.original=file;
-  notice.textContent='';
-  updateImage();
-  startEditing();
-  focusPhoto();
- },()=>{
-  delete draft.original;
-  notice.textContent='';
-  updateImage();
-  startEditing();
-  focusPhoto();
- });
+  setImage(file);
+ },()=>setImage(null));
  attachment.append(photo.wrapper);
  inside.append(attachment,note);
 
  const actions=element('div','','wish-actions');
- const fold=wishButton('Gấp thành tim',()=>{
-  if(phase==='open'&&!validWish())return;
-  setPhase('folded');
+ const fold=wishButton('Gấp trái tim',()=>{
+  draft.left=note.value.trim();
+  setFolded(true);
  });
- const hang=wishButton('Treo lên',()=>{
-  if(!validWish())return;
-  captureText();
+ const hang=wishButton('Treo điều ước',()=>{
+  if(!folded)return;
   Object.assign(original,draft);
-  if(!draft.original)delete original.original;
-  commitWish('hang');
+  finish(true);
  });
- const detach=wishButton('Gỡ xuống',()=>{
-  startEditing();
-  if(motionAllowed()&&inside.animate)inside.animate(
-   [{transform:'translateY(-12px) rotate(-2deg)'},{transform:'none'}],
-   {duration:430,easing:'cubic-bezier(.2,.8,.25,1)'});
-  note.focus({preventScroll:true});
- });
- const remove=wishButton('Bỏ điều ước',()=>{
+ const complete=wishButton('Tâm nguyện đã được thực hiện!',()=>{
   Object.assign(original,newWish());
   delete original.original;
-  commitWish('remove');
+  finish(false);
  });
- actions.append(fold,hang,detach,remove);
- dialog.append(close,title,palette,stage,inside,notice,actions);
+ actions.append(...(isHung?[complete]:[fold,hang]));
+ if(!isHung)dialog.append(close,title,palette,stage);
+ else dialog.append(close,title);
+ dialog.append(inside,notice,actions);
  $('wishBoard').append(dialog);
 
- function startEditing(){
-  editing=true;
-  if(original.color)hang.textContent='Treo lại';
-  updatePhase();
- }
- function captureText(){
-  const unchanged=note.value===originalNote;
-  draft.left=unchanged?original.left:note.value.trim();
-  draft.right=unchanged?original.right:'';
- }
- function validWish(){
-  captureText();
-  if(new TextEncoder().encode(draft.left).length>12006){
-   notice.textContent='Lời ước quá dài. Hãy rút gọn trước khi treo.';
-  }else{
-   if(draft.left||draft.right||draft.original)return true;
-   notice.textContent='Viết lời ước hoặc thêm một ảnh trước khi treo.';
-  }
-  setPhase('open');
-  note.focus();
-  return false;
- }
  function updateColor(){
-  dialog.style.setProperty('--wish-color',wishColor(draft.color));
-  for(const swatch of palette.children)swatch.setAttribute('aria-pressed',String(swatch.dataset.color===draft.color));
+  dialog.style.setProperty('--wish-color',draft.color);
  }
  function updateImage(){
   if(imageUrl)URL.revokeObjectURL(imageUrl);
   imageUrl=draft.original instanceof Blob?URL.createObjectURL(draft.original):'';
   photo.setSource(imageUrl||draft.original);
  }
- function focusPhoto(){
+ function setImage(file){
+  if(file)draft.original=file;
+  else delete draft.original;
+  if(isHung){
+   if(file)original.original=file;
+   else delete original.original;
+   changed();
+  }
+  notice.textContent='';
+  updateImage();
   attachment.querySelector('.photo-box.has-image, .photo-trigger')?.focus({preventScroll:true});
  }
- function updatePhase(){
-  dialog.dataset.phase=phase;
-  palette.hidden=!editing;
-  inside.hidden=phase!=='open';
-  shape.disabled=phase!=='folded';
-  fold.hidden=phase==='folded';
-  fold.textContent=phase==='flat'?'Gấp thành tim':'Gấp lại';
-  note.readOnly=!editing;
-  detach.hidden=editing||!original.color;
-  remove.hidden=!editing||!original.color;
-  hang.hidden=!editing||phase!=='folded';
+ function setFolded(value){
+  folded=value;
+  dialog.dataset.phase=value?'folded':'open';
+  inside.hidden=value;
+  notice.hidden=value;
+  stage.hidden=!value;
+  fold.hidden=value;
+  hang.hidden=!value;
+  (value?shape:note).focus({preventScroll:true});
  }
- function animateOpening(){
-  if(!motionAllowed()||!inside.animate)return;
-  inside.animate(
-   [{opacity:0,transform:'scale(.78,.9)'},{opacity:1,transform:'none'}],
-   {duration:460,easing:'cubic-bezier(.24,.72,.2,1)'});
- }
- function setPhase(next){
-  phase=next;
-  updatePhase();
-  if(next==='open'){
-   animateOpening();
-   (editing?note:fold).focus({preventScroll:true});
-  }else if(next==='folded')shape.focus({preventScroll:true});
- }
- function commitWish(effect){
-  dialog.close();
+ function finish(hanging){
+  dialog.close('commit');
   changed();
   renderBook();
   const target=$('wishBoard').querySelector(`[data-slot="${index}"]`);
-  (effect==='hang'?target:$('addPage'))?.focus({preventScroll:true});
+  (hanging?target:$('addPage'))?.focus({preventScroll:true});
   if(!target||!motionAllowed()||!target.animate)return;
-  if(effect==='hang'){
+  if(hanging){
    target.animate(
     [{transform:'translateY(48px) rotate(-16deg)',opacity:0},{transform:'none',opacity:1}],
     {duration:460,easing:'cubic-bezier(.24,.72,.2,1)'});
-   return;
-  }
-  const departing=wishHeart();
-  departing.style.setProperty('--wish-color',wishColor(draft.color));
-  target.append(departing);
-  const flight=departing.animate(
-   [{transform:'none',opacity:1},{transform:'translateY(30px) rotate(14deg) scale(.72)',opacity:0}],
-   {duration:380,easing:'ease-in',fill:'forwards'});
-  flight.finished.then(()=>departing.remove(),()=>departing.remove());
+  }else dissolveWish(target,draft.color);
  }
 
  dialog.addEventListener('close',()=>{
   if(imageUrl)URL.revokeObjectURL(imageUrl);
   dialog.remove();
-  if(trigger.isConnected)trigger.focus();
+  if(dialog.returnValue!=='commit'&&trigger.isConnected)trigger.focus({preventScroll:true});
  });
  updateColor();
  updateImage();
- updatePhase();
+ if(!isHung){stage.hidden=true;hang.hidden=true;}
  dialog.showModal();
- if(original.color)animateOpening();
- fold.focus({preventScroll:true});
+ if(isHung){
+  close.focus({preventScroll:true});
+  if(motionAllowed()&&inside.animate)inside.animate(
+   [{opacity:0,transform:'scale(.78,.9)'},{opacity:1,transform:'none'}],
+   {duration:460,easing:'cubic-bezier(.24,.72,.2,1)'});
+ }else setFolded(false);
 }

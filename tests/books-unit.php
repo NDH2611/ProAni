@@ -17,7 +17,13 @@ $bad=$diary;$bad[0]['left']=str_repeat('a',100001);check('Overlong field rejecte
 $blankWish=['left'=>'','right'=>'','color'=>''];
 $writtenWish=['left'=>'Một điều ước','right'=>'♥','color'=>'mint'];
 check('Blank and written wish slots accepted',bookRowsValid('wishes',[$blankWish,$writtenWish]));
-check('Paper color alone does not occupy a slot',!bookRowsValid('wishes',[array_replace($blankWish,['color'=>'rose'])]));
+check('Colored empty hearts can be stored',bookRowsValid('wishes',[
+    array_replace($blankWish,['color'=>'rose']),
+    array_replace($blankWish,['color'=>'#126Abc']),
+]));
+check('Custom RGB colors are accepted for written wishes',bookRowsValid('wishes',[array_replace($writtenWish,['color'=>'#23af90'])]));
+check('Only complete six-digit RGB values are accepted',!bookRowsValid('wishes',[array_replace($blankWish,['color'=>'#1234g6'])]));
+check('An unoccupied slot cannot contain wish text',!bookRowsValid('wishes',[array_replace($writtenWish,['color'=>''])]));
 check('Unknown wish color rejected',!bookRowsValid('wishes',[array_replace($writtenWish,['color'=>'violet'])]));
 check('Old and new backup book sets accepted',supportedBookSet(PROANI_LEGACY_BOOK_IDS)&&supportedBookSet(PROANI_BOOK_IDS));
 check('Unknown backup book rejected',!supportedBookSet([...PROANI_BOOK_IDS,'unknown']));

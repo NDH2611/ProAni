@@ -37,6 +37,7 @@ r=await call('api/v1/media/upload',{method:'POST',headers:a.headers(),body:form(
 r=await call(j.data.url,{headers:b.headers()});const bytes=Buffer.from(await r.arrayBuffer());ok('second account receives exact original',()=>{assert.equal(r.status,200);assert.deepEqual(bytes,png);assert.equal(r.headers.get('cache-control'),'no-store');});
 r=await call(j.data.url,{headers:{authorization:auth('hoa')}});ok('media requires inner session',()=>assert.equal(r.status,401));
 const blankWish={left:'',right:'',color:''};
+const emptyHeart={...blankWish,color:'#19b3d2'};
 const wishPath='books/wishes';
 let wishSnapshot;
 r=await a.request(wishPath);
@@ -46,7 +47,7 @@ assert.equal(wishSnapshot.rows,null);
 assert.equal(wishSnapshot.revision,0);
 const slots=Array.from({length:63},(_,i)=>({
  id:(i+1).toString(16).padStart(32,'0'), version:0, action:'put',
- row:i===22?{left:'Điều ước bên trái',right:'Lời nhắn bên phải',color:'mint',original:j.data.url}:{...blankWish}
+ row:i===22?{left:'Điều ước bên trái',right:'Lời nhắn bên phải',color:'mint',original:j.data.url}:i===23?emptyHeart:{...blankWish}
 }));
 r=await a.request(wishPath,{initialize:true,ops:slots});
 ok('wish tree stores 63 slots',()=>assert.equal(r.status,200));
@@ -56,7 +57,10 @@ assert.deepEqual(wishSnapshot.rows[22],slots[22].row);
 r=await b.request(wishPath);
 assert.equal(r.status,200);
 const secondWishSnapshot=(await r.json()).data;
-ok('other account reloads folded wish with its image',()=>assert.deepEqual(secondWishSnapshot.rows[22],slots[22].row));
+ok('other account reloads a wish with its image and an empty RGB heart',()=>{
+ assert.deepEqual(secondWishSnapshot.rows[22],slots[22].row);
+ assert.deepEqual(secondWishSnapshot.rows[23],emptyHeart);
+});
 const slot=secondWishSnapshot.pages[22];
 r=await b.request(wishPath,{initialize:false,ops:[{...slot,action:'put',row:blankWish}]});
 assert.equal(r.status,200);

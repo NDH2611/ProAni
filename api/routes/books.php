@@ -32,7 +32,8 @@ function wishSlotValid(mixed $row): bool {
     if(strlen($row['left'])>12006||strlen($row['right'])>6000)return false;
     $hasContent=trim($row['left'])!==''||trim($row['right'])!==''||isset($row['original']);
     if($row['color']==='')return !$hasContent;
-    return $hasContent&&in_array($row['color'],['rose','lilac','mint','gold','sky','peach'],true);
+    return in_array($row['color'],['rose','lilac','mint','gold','sky','peach'],true)
+        || preg_match('/^#[0-9a-f]{6}$/iD',$row['color'])===1;
 }
 function bookRowsValid(string $id,mixed $rows): bool {
     if(!is_array($rows)||!array_is_list($rows)||count($rows)<1||count($rows)>BOOK_MAX_PAGES)return false;
