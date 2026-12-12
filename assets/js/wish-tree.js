@@ -301,6 +301,37 @@ function foldShadow(frame,index){
  return Math.min(right,innerRight)-Math.max(left,innerLeft)>6;
 }
 
+function foldContact(frame,index){
+ const panel=frame[index];
+ if(!panel||index<1||index>2||panel===WISH_FLAT[index])return 'none';
+ const [start,end]=foldExtent(panel);
+ const [bandStart,bandEnd]=foldExtent(frame[0]);
+ const edge=index===1?end:start;
+ if(Math.min(Math.abs(edge-bandStart),Math.abs(edge-bandEnd))>18&&
+    Math.min(end,bandEnd)-Math.max(start,bandStart)<1)return 'none';
+ // Paint the inner crease on its own clipped face, so it moves with the paper.
+ const x=edge/4;
+ return index===1
+  ? `linear-gradient(90deg,transparent ${x-3.6}%,#51243d50 ${x-.65}%,#fff7 ${x-.2}%,transparent ${x}%)`
+  : `linear-gradient(90deg,transparent ${x}%,#fff7 ${x+.2}%,#51243d50 ${x+.65}%,transparent ${x+3.6}%)`;
+}
+
+function foldLift(from,to,direction,isCorner){
+ const horizontal=direction==='left'||direction==='right';
+ const [beforeLeft,beforeRight]=foldExtent(from||to);
+ const [afterLeft,afterRight]=foldExtent(to||from);
+ const hingeX=(beforeLeft+beforeRight+afterLeft+afterRight)/16;
+ const sign=direction==='left'||direction==='up'?-1:1;
+ return {
+  origin:horizontal?`${hingeX}% 50%`:`50% ${sign<0?65:35}%`,
+  rotation:`rotate${horizontal?'Y':'X'}(${sign*(isCorner?18:36)}deg)`
+ };
+}
+
+const FOLD_FLAT_SHADOW='drop-shadow(0 0 0 transparent) drop-shadow(0 0 0 transparent)';
+const FOLD_EDGE_SHADOW='drop-shadow(.5px .7px .45px #52243b62) drop-shadow(1px 2px 1.5px #5c29443d)';
+const FOLD_LIFTED_SHADOW='drop-shadow(1px 1.5px 1px #52243b52) drop-shadow(2.5px 5px 3px #5c29446b)';
+
 function foldCreaseSpan(frame,position){
  const x=position*4;
  const intersections=frame.slice(0,3).flatMap(points=>points.flatMap(([x1,y1],i)=>{
@@ -388,11 +419,30 @@ function wishFoldingDialog(onDone){
      const from=current[index]||flat,to=fold.pose[index]||flat;
      if(from===to)return [];
      layer.hidden=false;
-     layer.dataset.raised=String(foldShadow(current,index)||foldShadow(fold.pose,index));
-     return [surface.animate([
-      {clipPath:foldPath(from||foldPoint(to)),opacity:from?1:0},
-      {clipPath:foldPath(to||foldPoint(from)),opacity:to?1:0}
-     ],timing)];
+     const initialShadow=foldShadow(current,index)?FOLD_EDGE_SHADOW:FOLD_FLAT_SHADOW;
+     const settledShadow=foldShadow(fold.pose,index)?FOLD_EDGE_SHADOW:FOLD_FLAT_SHADOW;
+     const startPath=foldPath(from||foldPoint(to));
+     const endPath=foldPath(to||foldPoint(from));
+     const lifts=index!==0&&!fold.turn&&!(index===7&&fold.corner);
+     const frames=[
+      {clipPath:startPath,opacity:from?1:0,transform:'none',filter:'brightness(1)'},
+      {clipPath:endPath,opacity:to?1:0,transform:'none',filter:'brightness(1)'}
+     ];
+     const motions=[];
+     if(lifts){
+      const {origin,rotation}=foldLift(from,to,fold.direction,Boolean(flat));
+      surface.style.transformOrigin=origin;
+      frames.splice(1,0,{
+       offset:.48,
+       transform:`perspective(460px) translateZ(${flat?3:9}px) ${rotation}`,
+       filter:flat?'brightness(1.13)':'brightness(1.19)'
+      });
+      motions.push(layer.animate([
+       {filter:initialShadow},{filter:FOLD_LIFTED_SHADOW,offset:.48},{filter:settledShadow}
+      ],timing));
+     }
+     motions.push(surface.animate(frames,timing));
+     return motions;
     });
     if(fold.turn)animations.push(paper.animate([
      {transform:'none'},
@@ -417,7 +467,10 @@ function wishFoldingDialog(onDone){
   for(const [index,{layer,surface}] of faces.entries()){
    layer.hidden=!frame[index];
    layer.dataset.raised=String(foldShadow(frame,index));
-   if(frame[index])surface.style.clipPath=foldPath(frame[index]);
+   if(frame[index]){
+    surface.style.clipPath=foldPath(frame[index]);
+    surface.style.setProperty('--wish-fold-contact',foldContact(frame,index));
+   }
   }
   for(const {line,position} of creases){
    const span=guides.includes(position)?foldCreaseSpan(frame,position):null;
