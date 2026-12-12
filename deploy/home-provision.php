@@ -21,7 +21,7 @@ try{
  if($master===false||strlen($master)!==32||!is_int($cfg['quota']??null)||$cfg['quota']<1)throw new RuntimeException('Media config invalid');
  if(!is_dir($private.'/media'))mkdir($private.'/media',0700);
  $data=json_decode(file_get_contents($private.'/database.json'),true,64,JSON_THROW_ON_ERROR);
- if(count($data['users']??[])!==2||count($data['shared_books']??[])!==4)throw new RuntimeException('Invalid database seed');
+ if(count($data['users']??[])!==2||!is_array($data['shared_books']??null)||!supportedBookSet(array_column($data['shared_books'],'book_id')))throw new RuntimeException('Invalid database seed');
  foreach($data['shared_books'] as $row)if($row['content']!==null&&!str_starts_with($row['content'],BOOK_CIPHER_PREFIX))throw new RuntimeException('Migrate plaintext before publishing');
  [$books,$refs,$legacy]=lifecycleBooks($data['shared_books'],$master);if($legacy)throw new RuntimeException('Legacy media needs migration');
  $c=['dir'=>$private.'/media','key'=>$master,'quota'=>$cfg['quota']];$inv=lifecycleInventory($c,$refs);$s=$inv['summary'];if($s['invalidPairs']||$s['unexpectedEntries']||$s['missingReferences'])throw new RuntimeException('Media inventory invalid');

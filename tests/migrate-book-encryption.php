@@ -8,7 +8,7 @@ try{
  if(!in_array($mode,['check','apply'],true))throw new RuntimeException('Invalid mode');
  $key=mediaConfig()['key'];$pdo=database();$pdo->beginTransaction();
  $rows=$pdo->query('SELECT book_id,content FROM shared_books ORDER BY book_id FOR UPDATE')->fetchAll();
- if(count($rows)!==4)throw new RuntimeException('Unexpected book count');
+ if(!supportedBookSet(array_column($rows,'book_id')))throw new RuntimeException('Unexpected book count');
  $legacy=0;$encrypted=0;$empty=0;
  $update=$pdo->prepare('UPDATE shared_books SET content=? WHERE book_id=?');
  foreach($rows as $r){$id=$r['book_id'];$v=$r['content'];if($v===null){++$empty;continue;}

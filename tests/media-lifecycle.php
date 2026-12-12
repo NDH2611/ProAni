@@ -14,7 +14,7 @@ function lifecycleBooks(array $rows,string $key): array {
     foreach($rows as $r){$id=$r['book_id'];if(isset($books[$id]))throw new RuntimeException('Duplicate book');$content=$r['content']===null?null:json_decode(bookOpen($id,$r['content'],$key),true,32,JSON_THROW_ON_ERROR);
         if($content!==null&&(!is_array($content)||!array_is_list($content)))throw new RuntimeException('Invalid book');
         lifecycleRefs($content,$refs,$legacy);$books[$id]=['rows'=>$content,'revision'=>(int)$r['revision'],'pages'=>$r['page_versions']===null?null:json_decode($r['page_versions'],true,32,JSON_THROW_ON_ERROR)];}
-    $ids=array_keys($books);sort($ids);if($ids!==['album','art','diary','voice'])throw new RuntimeException('Unexpected book set');return [$books,$refs,$legacy];
+    if(!supportedBookSet(array_keys($books)))throw new RuntimeException('Unexpected book set');return [$books,$refs,$legacy];
 }
 function lifecycleInventory(array $c,array $refs): array {
     $pairs=[];$unexpected=0;$bytes=0;

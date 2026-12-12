@@ -14,7 +14,7 @@ try {
  $in=fopen($source.'/'.$entry['id'].'.enc','rb');$out=fopen('php://memory','w+b');
  try{mediaDecrypt($in,$out,$key,$entry['size']);rewind($out);$data=json_decode(stream_get_contents($out),true,64,JSON_THROW_ON_ERROR);}finally{fclose($in);fclose($out);sodium_memzero($key);}
  $columns=['users'=>['id','username','password_hash','created_at'],'shared_books'=>['book_id','revision','content','updated_by','updated_at','page_versions']];
- if(!is_array($data)||count($data['users']??[])!==2||count($data['shared_books']??[])!==4)throw new RuntimeException('Unexpected backup rows');
+ if(!is_array($data)||count($data['users']??[])!==2||!is_array($data['shared_books']??null)||!supportedBookSet(array_column($data['shared_books'],'book_id')))throw new RuntimeException('Unexpected backup rows');
  foreach($columns as $table=>$cols){foreach($data[$table] as $row){if(!is_array($row)||array_diff($cols,array_keys($row))||array_diff(array_keys($row),$cols))throw new RuntimeException('Backup schema differs from Stage 4.1');}}
  echo "PASS backup schema\n";
  $opts=[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION,PDO::ATTR_EMULATE_PREPARES=>false,PDO::ATTR_DEFAULT_FETCH_MODE=>PDO::FETCH_ASSOC];
@@ -29,7 +29,7 @@ try {
  echo "PASS separate scratch database\n";
  $db->beginTransaction();
  foreach($columns as $table=>$cols){$stmt=$db->prepare('INSERT INTO '.$table.' ('.implode(',',$cols).') VALUES ('.implode(',',array_fill(0,count($cols),'?')).')');foreach($data[$table] as $row){$stmt->execute(array_map(fn($c)=>$row[$c],$cols));}}
- $db->commit();echo "PASS restored two users and four book rows\n";
+ $db->commit();echo "PASS restored two users and all book rows\n";
  $normalize=static function(array $rows,array $cols):array{$result=[];foreach($rows as $row){$r=[];foreach($cols as $c)$r[$c]=$row[$c]===null?null:(string)$row[$c];$result[(string)$r[$cols[0]]]=$r;}ksort($result);return $result;};
  foreach($columns as $table=>$cols){$actual=$db->query('SELECT '.implode(',',$cols).' FROM '.$table)->fetchAll();if($normalize($actual,$cols)!==$normalize($data[$table],$cols))throw new RuntimeException('Restored data differs');}
  echo "PASS exact restored row comparison\n";

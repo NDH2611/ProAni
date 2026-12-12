@@ -6,6 +6,7 @@ require_once __DIR__ . '/../core/media.php';
 require_once __DIR__ . '/../core/book-crypto.php';
 const BOOK_MAX_BYTES = 6291456;
 const BOOK_MAX_PAGES = 200;
+const WISH_SLOT_COUNT = 63;
 function bookMediaValid(mixed $value, bool $audio): bool {
     if (!is_string($value) || strlen($value)>BOOK_MAX_BYTES) return false;
     if(($ref=mediaRef($value))!==null){$m=mediaMeta(mediaConfig(),$ref);return $m!==null&&str_starts_with($m['mime'],$audio?'audio/':'image/');}
@@ -26,12 +27,20 @@ function bookFieldsValid(mixed $row,array $fields): bool {
     foreach($fields as $key=>$kind)if($kind!=='image'&&$kind!=='audio'&&!array_key_exists($key,$row))return false;
     return true;
 }
+function wishSlotValid(mixed $row): bool {
+    if(!bookFieldsValid($row,['left'=>'long','right'=>'long','color'=>'short','original'=>'image']))return false;
+    if(strlen($row['left'])>6000||strlen($row['right'])>6000)return false;
+    $hasContent=trim($row['left'])!==''||trim($row['right'])!==''||isset($row['original']);
+    if($row['color']==='')return !$hasContent;
+    return $hasContent&&in_array($row['color'],['rose','lilac','mint','gold','sky','peach'],true);
+}
 function bookRowsValid(string $id,mixed $rows): bool {
     if(!is_array($rows)||!array_is_list($rows)||count($rows)<1||count($rows)>BOOK_MAX_PAGES)return false;
     $album=['date'=>'short','title'=>'short','description'=>'long','image'=>'image'];
     foreach($rows as $row){
         $ok=match($id){
             'art'=>bookFieldsValid($row,['date'=>'short','title'=>'short','message'=>'long','original'=>'image','drawing'=>'image']),
+            'wishes'=>wishSlotValid($row),
             'diary'=>bookFieldsValid($row,['left'=>'long','right'=>'long']),
             'voice'=>bookFieldsValid($row,['title'=>'short','author'=>'short','date'=>'short','note'=>'long','audio'=>'audio']),
             'album'=>is_array($row)&&count($row)===2&&bookFieldsValid($row['left']??null,$album)&&bookFieldsValid($row['right']??null,$album),
@@ -89,6 +98,7 @@ function mergePageOps(array $rows,array $meta,array $ops): array {
 function bookGet(string $id): never {
     requireUser();session_write_close();requirePrivacyConsent();
     $stmt=database()->prepare('SELECT revision,content,page_versions,updated_at FROM shared_books WHERE book_id=?');$stmt->execute([$id]);$row=$stmt->fetch();
+    if(!$row&&$id==='wishes')$row=['revision'=>0,'content'=>null,'page_versions'=>null];
     if(!$row)errorResponse('Book unavailable',503);
     successResponse(bookSnapshot($id,$row));
 }
@@ -106,9 +116,11 @@ function bookSave(string $id): never {
         errorResponse('Refresh ProAni before saving',409);
     }
     if(count($data)!==2||!is_bool($data['initialize']??null)||!pageOpsValid($id,$data['ops']??null))errorResponse('Invalid page data',400);
+    if($id==='wishes'&&array_filter($data['ops'],static fn($op)=>$op['action']==='delete'))errorResponse('Wish slots are fixed',400);
     if(!pageOpsMediaRefsOnly($data['ops']))errorResponse('Upload media before saving',400);
     $pdo=database();$pdo->beginTransaction();
     try{
+        if($id==='wishes'&&$data['initialize'])$pdo->exec("INSERT IGNORE INTO shared_books (book_id) VALUES ('wishes')");
         $stmt=$pdo->prepare('SELECT revision,content,page_versions,updated_at FROM shared_books WHERE book_id=? FOR UPDATE');$stmt->execute([$id]);$row=$stmt->fetch();
         if(!$row){$pdo->rollBack();errorResponse('Book unavailable',503);}
         $snapshot=bookSnapshot($id,$row);
@@ -117,6 +129,7 @@ function bookSave(string $id): never {
             foreach($data['ops'] as $op)if($op['action']!=='put'||$op['version']!==0){$pdo->rollBack();errorResponse('Invalid initialization',400);}
         }elseif($data['initialize']){$pdo->rollBack();errorResponse('Book already initialized',409);}
         $merged=mergePageOps($snapshot['rows']??[],$snapshot['pages']??[],$data['ops']);
+        if($id==='wishes'&&count($merged['rows'])!==WISH_SLOT_COUNT){$pdo->rollBack();errorResponse('Invalid wish slot count',400);}
         if(!$merged['rows']){$pdo->rollBack();errorResponse('Keep at least one page',400);}
         if($merged['changed']){
             $json=json_encode($merged['rows'],JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR);

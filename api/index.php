@@ -22,7 +22,7 @@ $router->post('/v1/privacy/export','privacyExportHandler');
 $router->get('/v1/media/quota','mediaQuotaHandler');
 $router->post('/v1/media/upload','mediaUploadHandler');
 $router->get('/v1/media/file','mediaFileHandler');
-foreach (['art','diary','album','voice'] as $bookId) {
+foreach (PROANI_BOOK_IDS as $bookId) {
     $router->get('/v1/books/'.$bookId, static fn()=>bookGet($bookId));
     $router->post('/v1/books/'.$bookId, static fn()=>bookSave($bookId));
 }

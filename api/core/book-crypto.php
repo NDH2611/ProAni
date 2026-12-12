@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__.'/media.php';
+require_once __DIR__.'/book-ids.php';
 const BOOK_CIPHER_PREFIX='proani:v1:';
 const BOOK_PLAIN_LIMIT=6291456;
 function bookCryptoKey(string $master): string {
@@ -8,7 +9,7 @@ function bookCryptoKey(string $master): string {
     return hash_hkdf('sha256',$master,32,'ProAni book encryption v1','ProAni key separation v1');
 }
 function bookCryptoAAD(string $id): string {
-    if(!in_array($id,['art','diary','album','voice'],true))throw new RuntimeException('Invalid book ID');
+    if(!in_array($id,PROANI_BOOK_IDS,true))throw new RuntimeException('Invalid book ID');
     return 'ProAni book v1:'.$id;
 }
 function bookSeal(string $id,string $plain,?string $master=null): string {

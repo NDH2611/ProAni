@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id);
 const entries=OCCASION_REGISTRY;
 const art=[{date:'01/01/2026',title:'Tên tranh thứ nhất',message:'Lời nhắn dành cho bức tranh này.'},{date:'02/01/2026',title:'Tên tranh thứ hai',message:'Một kỷ niệm khác của chúng ta.'}];
 const diary=[{left:'Đây là trang nhật kí mẫu.\n\nNhững câu chuyện nhỏ, những ngày bình thường và những điều muốn giữ lại.',right:'Mỗi trang sách là một phần kỷ niệm.\n\nNội dung thực tế sẽ được lấy từ dữ liệu đã giải mã.'},{left:'Trang nhật kí tiếp theo.\n\nMột ngày đáng nhớ...',right:'Những điều chưa kể.\n\nĐây chỉ là nội dung minh họa.'}];
-const books={art,diary};for(const entry of entries){if(!books[entry.id])books[entry.id]=[entry.create()];}
+const books={art,diary};for(const entry of entries){if(!books[entry.id])books[entry.id]=entry.initial?entry.initial():[entry.create()];}
 function currentItems(){return books[entries[choice].id];}
 const saveStates=new Map(entries.map(e=>[e.id,{dirty:false,revision:0,message:''}]));
 const activeId=()=>entries[choice].id;
@@ -25,7 +25,7 @@ async function go(name){
  if(screen==='book'&&name!=='book'){if(pendingPhotos){alert('Đang xử lý ảnh. Vui lòng thử lại sau.');return;}if(voiceBusy()){alert('Hãy dừng ghi âm trước khi rời trang.');return;}if(saving){alert('Đang lưu nội dung. Vui lòng thử lại sau khi lưu xong.');return;}const state=saveStates.get(activeId());if(state.dirty&&!confirm('Có thay đổi chưa lưu. Vẫn quay lại?'))return;if(!state.dirty)state.message='';releaseAudio();}if(name==='login'&&hasDirty()&&!confirm('Có thay đổi chưa lưu. Vẫn khóa lại?'))return;
  if(screen==='occasion'&&name==='login'){if(authBusy)return;authBusy=true;try{await ProAniAuth.logout();}catch(e){alert('Chưa thể khóa phiên trên máy chủ. Hãy thử lại.');return;}finally{authBusy=false;}clearSharedBooks();goImmediate('login');laptopWake.hidden=true;setLoginBootState('ready');shutDown(true);return;}
  const opening=screen==='occasion'&&name==='book',closing=screen==='book'&&name==='occasion';
- if((opening||closing)&&motionAllowed()){
+ if((opening||closing)&&entries[choice].layout!=='wishes'&&motionAllowed()){
    coverBusy=true;coverClosing=closing;
    try{
      if(opening){goImmediate(name);await animateBookCover('open',entries[choice].name);}
@@ -81,11 +81,11 @@ async function encodeSharedRows(rows){
  for(const row of clone){for(const key of ['original','drawing','audio'])await convert(row,key);for(const side of ['left','right'])if(row[side]&&typeof row[side]==='object')await convert(row[side],'image');}
  return clone;
 }
-function decodeSharedRows(id,rows){return rows;}
+function decodeSharedRows(id,rows){if(id==='wishes'&&(!Array.isArray(rows)||rows.length!==WISH_CORDS*WISH_SLOTS))throw new Error('Invalid wish slots');return rows;}
 async function refreshSharedBook(id,force=false){
  const state=saveStates.get(id);if(state.dirty&&!force)return;
  const result=await ProAniAuth.getBook(id);installSnapshot(id,result);
- state.dirty=false;state.message=result.rows===null?'Chưa có dữ liệu chung — Lưu để đưa lên server':'Đã đồng bộ';
+ state.dirty=false;state.message=result.rows===null?(id==='wishes'?'':'Chưa có dữ liệu chung — Lưu để đưa lên server'):'Đã đồng bộ';
 }
 function clearSharedBooks(){sharedRevisions.clear();sharedBaselines.clear();for(const e of entries){books[e.id]=structuredClone(originalBooks[e.id]);const state=saveStates.get(e.id);state.dirty=false;state.message='';state.revision++;}}
 
@@ -93,7 +93,7 @@ function getBooksReady(){
  if(!booksReady)booksReady=new Promise((resolve,reject)=>{
   const r=indexedDB.open('proani-preview-v2',1);
   r.onupgradeneeded=()=>r.result.createObjectStore('books');
-  r.onsuccess=()=>{db=r.result;const q=db.transaction('books').objectStore('books').get('data');q.onsuccess=()=>{const v=q.result;if(v){localBooks={};for(const entry of entries){const rows=v[entry.id];if(Array.isArray(rows)&&rows.length)localBooks[entry.id]=rows;}}resolve();};q.onerror=()=>reject(q.error);};r.onerror=()=>reject(r.error);
+  r.onsuccess=()=>{db=r.result;const q=db.transaction('books').objectStore('books').get('data');q.onsuccess=()=>{const v=q.result;if(v){localBooks={};for(const entry of entries){const rows=v[entry.id];if(!entry.initial&&Array.isArray(rows)&&rows.length)localBooks[entry.id]=rows;}}resolve();};q.onerror=()=>reject(q.error);};r.onerror=()=>reject(r.error);
  });
  return booksReady;
 }
@@ -103,7 +103,7 @@ async function save(){
  if(pendingPhotos){status('Đang xử lý ảnh…');return;}if(voiceBusy()){alert('Hãy dừng ghi âm trước khi lưu.');return;}if(coverBusy||flipBusy||saving)return;
  const id=activeId(),state=saveStates.get(id),revision=sharedRevisions.get(id),baseline=sharedBaselines.get(id);
  if(revision===undefined||!baseline){status('Chưa tải phiên bản server. Mở lại sách.',id);return;}
- if(revision===0&&!confirm('Đưa nội dung sách đang hiển thị lên dữ liệu dùng chung? Dữ liệu cũ trong trình duyệt vẫn được giữ.'))return;
+ if(id!=='wishes'&&revision===0&&!confirm('Đưa nội dung sách đang hiển thị lên dữ liệu dùng chung? Dữ liệu cũ trong trình duyệt vẫn được giữ.'))return;
  state.dirty=true;saving=true;document.querySelector('.book-wrap').inert=true;$('savePage').disabled=true;status('Đang đồng bộ…',id);
  try{
  const ids=books[id].map(rowId),currentId=ids[page],rows=books[id],ops=[];
@@ -136,8 +136,29 @@ function photo(item,key,label){
  }else box.append(pick);
  input.onchange=async()=>{const f=input.files[0];if(!f)return;const version=photoVersion(item,key);pendingPhotos++;status('Đang tải ảnh gốc…',id);try{if(!['image/png','image/jpeg','image/webp'].includes(f.type))throw Object.assign(new Error('Invalid image'),{status:415});const url=await ProAniMedia.upload(f);if(!photoCurrent(item,key,version))return;item[key]=url;if(box.isConnected)renderBook();changed(id);}catch(e){if(photoCurrent(item,key,version)){const msg=ProAniMedia.warning(e);status(msg,id);alert(msg);}}finally{pendingPhotos--;input.value='';}};return wrapper;
 }
-function renderBook(){releaseAudio();const entry=entries[choice],items=currentItems();document.body.dataset.book=entry.layout;const a=items[page],left=$('leftPage'),right=$('rightPage');$('bookTitle').textContent=entry.name;$('pageCount').textContent=`${page+1} / ${items.length}`;$('addPage').textContent=entry.addLabel;$('deletePage').disabled=items.length<=1;left.replaceChildren();right.replaceChildren();BOOK_RENDERERS[entry.layout](a,left,right);$('prevPage').disabled=page===0;$('nextPage').disabled=page===items.length-1;}
-$('savePage').onclick=save;$('deletePage').onclick=()=>{if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy()||screen!=='book')return;const items=currentItems();if(items.length<=1){alert('Giữ lại ít nhất một trang. M có thể xóa nội dung trên trang này.');return;}if(!confirm('Xóa trang đang mở? Chỉ đồng bộ sau khi bấm Lưu.'))return;items.splice(page,1);page=Math.min(page,items.length-1);renderBook();changed();};$('addPage').onclick=()=>{if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy())return;const items=currentItems();items.push(entries[choice].create());page=items.length-1;renderBook();changed();};
+function renderBook(){
+ releaseAudio();
+ const entry=entries[choice],items=currentItems(),left=$('leftPage'),right=$('rightPage');
+ const wishes=entry.layout==='wishes';
+ document.body.dataset.book=entry.layout;
+ $('bookTitle').textContent=entry.name;
+ $('pageCount').textContent=wishes?`${items.filter(wish=>wish.color).length} / ${items.length} trái tim`:`${page+1} / ${items.length}`;
+ $('addPage').textContent=entry.addLabel;
+ $('addPage').disabled=false;
+ $('deletePage').disabled=items.length<=1;
+ left.replaceChildren();right.replaceChildren();
+ $('wishBoard').hidden=!wishes;
+ if(wishes)renderWishTree(items,$('wishBoard'));
+ else{
+  $('wishBoard').replaceChildren();
+  BOOK_RENDERERS[entry.layout](items[page],left,right);
+  $('addPage').onclick=addBookPage;
+ }
+ $('prevPage').disabled=page===0;$('nextPage').disabled=page===items.length-1;
+}
+$('savePage').onclick=save;
+$('deletePage').onclick=()=>{if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy()||screen!=='book'||activeId()==='wishes')return;const items=currentItems();if(items.length<=1){alert('Giữ lại ít nhất một trang. M có thể xóa nội dung trên trang này.');return;}if(!confirm('Xóa trang đang mở? Chỉ đồng bộ sau khi bấm Lưu.'))return;items.splice(page,1);page=Math.min(page,items.length-1);renderBook();changed();};
+function addBookPage(){if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy()||screen!=='book')return;const items=currentItems();items.push(entries[choice].create());page=items.length-1;renderBook();changed();}
 let flipBusy=false,flipEpoch=0;
 function snapshotPage(el){const clone=el.cloneNode(true);clone.removeAttribute('id');
  const sources=el.querySelectorAll('input,textarea');clone.querySelectorAll('input,textarea').forEach((e,i)=>{const src=sources[i];if(src){if(e.type!=='file')e.value=src.value;e.scrollTop=src.scrollTop;}e.tabIndex=-1;});clone.querySelectorAll('audio').forEach(e=>e.remove());clone.querySelectorAll('button').forEach(e=>e.tabIndex=-1);clone.inert=true;
@@ -157,7 +178,7 @@ function snapshotPage(el){const clone=el.cloneNode(true);clone.removeAttribute('
  }
 }
 function changePage(delta){
- if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy()||screen!=='book')return;
+ if(coverBusy||flipBusy||saving||pendingPhotos||voiceBusy()||screen!=='book'||activeId()==='wishes')return;
  const count=currentItems().length,next=Math.max(0,Math.min(count-1,page+delta));
  if(next===page)return;
  if(!motionAllowed()){page=next;renderBook();return;}
@@ -175,7 +196,7 @@ function changePage(delta){
  sheet.addEventListener('animationend',e=>{if(e.target===sheet)finish();});
  timer=setTimeout(finish,1100);
 }
-$('prevPage').onclick=()=>changePage(-1);$('nextPage').onclick=()=>changePage(1);document.addEventListener('keydown',e=>{if(e.target.matches('input,textarea,[contenteditable]'))return;if(e.key==='ArrowLeft'){if(screen==='occasion')changeChoice(-1);else if(screen==='book')changePage(-1);}if(e.key==='ArrowRight'){if(screen==='occasion')changeChoice(1);else if(screen==='book')changePage(1);}if(e.key==='Escape'&&screen==='book')go('occasion');});
+$('prevPage').onclick=()=>changePage(-1);$('nextPage').onclick=()=>changePage(1);document.addEventListener('keydown',e=>{if(e.target.closest('dialog')||e.target.matches('input,textarea,[contenteditable]'))return;if(e.key==='ArrowLeft'){if(screen==='occasion')changeChoice(-1);else if(screen==='book')changePage(-1);}if(e.key==='ArrowRight'){if(screen==='occasion')changeChoice(1);else if(screen==='book')changePage(1);}if(e.key==='Escape'&&screen==='book')go('occasion');});
 const bg=$('background').getContext('2d'),tr=$('trail').getContext('2d');let W,H,D,trail=[],rain=[],orbit=[],last=0,lastSpawn=0,raf=0;let paused=reducedMotion.matches;
 let resizeFrame=0;
 function resize(){const w=innerWidth,h=innerHeight,d=Math.min(devicePixelRatio||1,1);if(w===W&&h===H&&d===D){scheduleHeartLayout();return;}W=w;H=h;D=d;for(const ctx of [bg,tr]){ctx.canvas.width=W*D;ctx.canvas.height=H*D;ctx.setTransform(D,0,0,D,0,0);}resetBackground();}
