@@ -232,15 +232,18 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 }
 .wish-fold-hint { min-height: 2.5em; margin: 3px 0 8px; }
 .wish-open-sheet {
+  --wish-wing-share: calc(4 / 15);
+  --wish-wing-aspect: .545;
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,1.75fr) minmax(0,1fr);
-  align-items: center;
+  grid-template-columns: calc(var(--wish-wing-share) * 100%) minmax(0,1fr) calc(var(--wish-wing-share) * 100%);
+  align-items: start;
   container-type: inline-size;
   width: min(100%,500px);
   margin: 16px auto;
 }
 .wish-open-sheet .wish-inside {
-  margin: 0;
+  /* The inner edge of each half starts 17% below the top of the heart. */
+  margin: calc(100cqw * var(--wish-wing-share) / var(--wish-wing-aspect) * .17) 0 0;
   background: linear-gradient(90deg,#70404e29,transparent 8% 92%,#70404e29),
     color-mix(in srgb,var(--wish-color) 34%,#fffaf1);
   border: 1px solid color-mix(in srgb,var(--wish-color) 80%,#75435b);
@@ -262,9 +265,8 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   display: block;
   position: relative;
   overflow: hidden;
-  aspect-ratio: .545;
+  aspect-ratio: var(--wish-wing-aspect,.545);
 }
-.wish-open-sheet .wish-wing { translate: 0 5%; }
 #book .wish-wing > .wish-heart {
   position: absolute;
   top: 0;
@@ -302,7 +304,7 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 }
 .wish-hinge-ribbon {
   position: absolute;
-  inset: 27% 26% 22%;
+  inset: 17% 26% 22%;
   background: linear-gradient(90deg,#53283d50,transparent 20% 80%,#53283d50),var(--wish-color);
 }
 .wish-dialog[data-phase=open] .wish-paper-stage { display: none; }
