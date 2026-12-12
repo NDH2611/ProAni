@@ -290,11 +290,31 @@ async function openHungWish(rows,index,button){
  const hinge=element('span','','wish-hinges');
  hinge.setAttribute('aria-hidden','true');
  const ribbon=element('span','','wish-hinge-ribbon');
+ const previewPhoto=element('img');
+ previewPhoto.alt='';
+ const previewNote=element('span','','wish-hinge-note');
+ ribbon.append(previewPhoto,previewNote);
+ const wish=rows[index];
+ let currentPhoto,photoUrl;
+ function updateMiniature(){
+  if(currentPhoto!==wish.original){
+   if(photoUrl)URL.revokeObjectURL(photoUrl);
+   currentPhoto=wish.original;
+   photoUrl=currentPhoto instanceof Blob?URL.createObjectURL(currentPhoto):'';
+   if(currentPhoto)previewPhoto.src=photoUrl||currentPhoto;
+   else previewPhoto.removeAttribute('src');
+  }
+  previewPhoto.hidden=!currentPhoto;
+  previewNote.textContent=[wish.left,wish.right].filter(Boolean).join(' ');
+  previewNote.hidden=!previewNote.textContent;
+ }
+ updateMiniature();
  const left=wishWing('left'),right=wishWing('right');
  hinge.append(ribbon,left,right);
  button.append(hinge);
  button.setAttribute('aria-expanded','true');
  const restore=()=>{
+  if(photoUrl)URL.revokeObjectURL(photoUrl);
   hinge.remove();
   button.removeAttribute('aria-busy');
   button.setAttribute('aria-expanded','false');
@@ -306,7 +326,7 @@ async function openHungWish(rows,index,button){
   button.removeAttribute('aria-busy');
  }
  if(button.isConnected&&$('book').classList.contains('active')){
-  const dialog=showWishPaper(rows,index,button);
+  const dialog=showWishPaper(rows,index,button,updateMiniature);
   if(dialog){
    dialog.addEventListener('close',async()=>{
     if(dialog.returnValue==='dismiss'&&button.isConnected&&motionAllowed()&&button.animate){
@@ -321,7 +341,7 @@ async function openHungWish(rows,index,button){
  restore();
 }
 
-function showWishPaper(rows,index,trigger){
+function showWishPaper(rows,index,trigger,updateMiniature){
  if(saving||coverBusy||$('wishBoard').querySelector('dialog[open]'))return;
  const original=rows[index];
  const isHung=Boolean(original.color);
@@ -378,6 +398,7 @@ function showWishPaper(rows,index,trigger){
   const next=note.value===originalNote?originalText:{left:text,right:''};
   if(next.left!==original.left||next.right!==original.right){
    Object.assign(original,next);
+   updateMiniature?.();
    changed();
   }
  });
@@ -438,6 +459,7 @@ function showWishPaper(rows,index,trigger){
   if(isHung){
    if(file)original.original=file;
    else delete original.original;
+   updateMiniature?.();
    changed();
   }
   notice.textContent='';

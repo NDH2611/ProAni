@@ -302,7 +302,31 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 .wish-hinge-ribbon {
   position: absolute;
   inset: 17% 26% 22%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  padding: 2px 1px;
+  overflow: hidden;
   background: linear-gradient(90deg,#53283d50,transparent 20% 80%,#53283d50),var(--wish-color);
+}
+.wish-hinge-ribbon [hidden] { display: none !important; }
+.wish-hinge-ribbon img {
+  display: block;
+  max-width: 88%;
+  max-height: 52%;
+  min-height: 0;
+  object-fit: contain;
+}
+.wish-hinge-note {
+  width: 100%;
+  color: #422334;
+  font: 5px/1.05 "Times New Roman", Times, serif;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .wish-dialog[data-phase=open] .wish-paper-stage { display: none; }
 .wish-inside {
@@ -345,6 +369,14 @@ body.still .wish-dust { display: none; }
   border: 0;
   background: transparent;
   box-shadow: none;
+}
+#book .wish-attachment .photo-box > img {
+  inset-inline: 28px;
+  width: calc(100% - 56px);
+}
+#book .wish-attachment .remove-photo {
+  top: 0;
+  right: 0;
 }
 #book .wish-button { min-height: 35px; padding: 6px 11px; font-size: 15px; border-radius: 7px; }
 .wish-notice { font-size: 15px; margin: 0 0 8px; }

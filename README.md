@@ -1,19 +1,26 @@
 # ProAni
 
-ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, album và bản ghi giọng nói. Giao diện dùng HTML, CSS và JavaScript. API dùng PHP và MariaDB. Docker Compose chạy các dịch vụ trên Home Server, còn dữ liệu riêng tư nằm ngoài Git.
+ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, album, bản ghi giọng nói và cây điều ước Wish. Giao diện dùng HTML, CSS và JavaScript. API dùng PHP và MariaDB. Docker Compose chạy các dịch vụ trên Home Server, còn dữ liệu riêng tư nằm ngoài Git.
 
 ## Tính năng và phiên bản
 
-- Sau khi máy chủ xác nhận PIN riêng, màn hình laptop chuyển qua đường hầm ánh sáng hồng, tím và vàng kem trong khoảng 2,3 giây rồi mở màn hình chọn Tranh/Nhật kí. Hiệu ứng được bỏ qua khi bật giảm chuyển động hoặc tắt hiệu ứng trong ProAni.
+- Sau khi máy chủ xác nhận PIN riêng, màn hình laptop chuyển qua đường hầm ánh sáng hồng, tím và vàng kem trong khoảng 2,3 giây rồi mở màn hình chọn nội dung. Hiệu ứng được bỏ qua khi bật giảm chuyển động hoặc tắt hiệu ứng trong ProAni.
 
 - Cửa đăng nhập có ổ khóa trái tim, xích vàng neo vào hai bên tường và vòng ma pháp ProAni. Sau khi xác thực, chìa bay vào, xoay thẳng theo trục lỗ khóa, cắm hết rồi mới vặn. Cạnh kim loại vẫn thấy khi chìa nhìn nghiêng.
 - Hai cánh cửa che đuốc khi mở. Cảnh phía sau cửa xoáy vào tâm hồng trên nền trời sao. Chế độ giảm chuyển động chuyển trang ngay sau khi xác thực.
 - Đăng nhập Gateway bằng mã Google Authenticator sáu số của từng người. Sau khi qua cổng, ứng dụng vẫn kiểm tra ngày gặp, PIN và quyền truy cập nội dung chia sẻ.
 
+### Cây điều ước Wish
+
+- Chọn màu giấy, viết lời ước hoặc thêm ảnh. Có thể treo tim trống. Chọn **Gấp nhanh** hoặc chơi **Minigame gấp tim**, rồi bấm **Treo điều ước**.
+- Bấm tim trên dây để mở hai cánh. Dải giấy trên dây hiện ảnh và chữ thu nhỏ. Hộp điều ước cho phép sửa nội dung, xem ảnh gốc hoặc xóa ảnh bằng nút **×** ở góc trên bên phải.
+- Bấm **Tâm nguyện đã được thực hiện!** để gỡ tim, rồi bấm **Lưu nội dung** để đồng bộ thay đổi với tài khoản còn lại.
+
 ### Lịch sử phiên bản
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.5.1 | Ra mắt Wish với tim giấy tương tác, chế độ gấp nhanh và minigame, ảnh và lời ước dùng chung. | [Ghi chú v1.0.5.1](docs/releases/v1.0.5.1.md) |
 | v1.0.4 | Thêm hiệu ứng đường hầm ánh sáng sau khi xác nhận PIN, rồi mở màn hình chọn nội dung. | [Ghi chú v1.0.4](docs/releases/v1.0.4.md) |
 | v1.0.3 | Cửa đăng nhập có xích, vòng ma pháp, chìa khóa xoay theo trục lỗ khóa và hiệu ứng xoáy trên nền sao. | [Ghi chú v1.0.3](docs/releases/v1.0.3.md) |
 | v1.0.2 | Gộp về một cửa đăng nhập bằng Google Authenticator sáu số. Sửa lỗi khóa khi tải ảnh và bản ghi âm. | [Ghi chú v1.0.2](docs/releases/v1.0.2.md) |
@@ -42,6 +49,7 @@ Worker chuyển trình duyệt đến Home Server. Cổng Gateway trên máy ch�
 |---|---|
 | [`index.html`](index.html), [`assets/`](assets/) | Giao diện ứng dụng, màn hình đăng nhập, các dịp, giao diện sách và media |
 | [`memory-link.js`](assets/js/memory-link.js), [`memory-link.css`](assets/css/memory-link.css) | Hiệu ứng chuyển cảnh sau khi xác nhận PIN |
+| [`wish-tree.js`](assets/js/wish-tree.js), [`wish-tree.css`](assets/css/wish-tree.css) | Cây điều ước, luồng gấp tim và tương tác mở giấy |
 | [`api/`](api/) | Xác thực phiên ứng dụng, quyền dữ liệu chia sẻ và API nội dung |
 | [`database/`](database/) | Schema và các bước nâng cấp MariaDB |
 | [`deploy/passkey-production/`](deploy/passkey-production/) | Cửa đăng nhập và xác thực mã TOTP của Gateway |
