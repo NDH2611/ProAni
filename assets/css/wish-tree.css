@@ -226,7 +226,18 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 .wish-fold-middle { background: linear-gradient(0deg,#702b4335,#fff3),var(--wish-color); }
 .wish-fold-left { background: linear-gradient(130deg,#fff6,transparent 80%),var(--wish-color); }
 .wish-fold-right { background: linear-gradient(220deg,#fff5,transparent 78%),var(--wish-color); }
-.wish-fold-flap { background: linear-gradient(160deg,#fff7,#57253e28),var(--wish-color); }
+/* The clipped top sheet sits over the backing and under the corner folds. */
+.wish-fold-upper {
+  z-index: 1;
+  background:
+    linear-gradient(90deg,transparent 23.5%,#58243c5e 23.8%,#fff6 24.6%,transparent 33%,transparent 67%,#fff3 74%,#58243c5e 76.3%,transparent 76.5%),
+    linear-gradient(140deg,#fff4,transparent 73%,#65294244),
+    var(--wish-color);
+}
+.wish-fold-flap {
+  z-index: 2;
+  background: linear-gradient(150deg,#fff6 4%,#762b493d 65%),var(--wish-color);
+}
 .wish-fold-crease {
   position: absolute;
   inset-block: 0;

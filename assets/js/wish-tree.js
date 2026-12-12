@@ -173,15 +173,15 @@ const foldRect=(x1,y1,x2,y2)=>[[x1,y1],[(x1+x2)/2,y1],[x2,y1],[x2,y2],[x1,y2],[x
 const foldMirror=points=>points.map(([x,y])=>[400-x,y]);
 const foldShift=(points,delta)=>points.map(([x,y])=>[x+delta,y]);
 const foldPath=points=>`polygon(${points.map(([x,y])=>`${x/4}% ${y}%`).join(',')})`;
-const foldPoint=point=>Array(6).fill(point);
-const foldTriangle=(x,y,dx,dy)=>{
- const edge=[x+dx,y],tip=[x+dx,y+dy],crease=[x,y+dy];
+const foldPoint=points=>points.map(()=>points[0]);
+const foldTriangle=(x,y,dx,dy,flat=false)=>{
+ const edge=[x+dx,y],tip=flat?[x,y]:[x+dx,y+dy],crease=[x,y+dy];
  return [edge,tip,tip,crease,crease,edge];
 };
 
 const WISH_FLAT=[
  foldRect(100,0,300,100),foldRect(0,0,100,100),foldRect(300,0,400,100),
- null,null,null,null
+ null,null,null,null,null
 ];
 
 function buildWishFolds(){
@@ -192,7 +192,7 @@ function buildWishFolds(){
  const add=(label,direction,hint,changes={},options={})=>{
   Object.assign(pose,changes);
   guides=options.guides??guides;
-  folds.push({label,direction,hint,pose:[...pose],guides,turn:options.turn});
+  folds.push({label,direction,hint,pose:[...pose],guides,turn:options.turn,corner:options.corner});
  };
  const full=()=>({[band]:WISH_FLAT[band],[left]:WISH_FLAT[left],[right]:WISH_FLAT[right]});
 
@@ -216,27 +216,45 @@ function buildWishFolds(){
  add('Gập phần ngoài bên trái','right','Đưa phần chữ nhật ngoài trái vào theo nếp phụ.',
   {[band]:foldRect(117,0,283,100),[left]:foldRect(33,0,133,100)},{guides:[]});
 
- add('Lật sang mặt sau','up','Lật dải giấy để hai lớp trong nằm phía trên.',
-  {[band]:foldRect(94,0,306,100),[left]:WISH_FLAT[left],[right]:WISH_FLAT[right]},{turn:'X'});
- const topLeft=foldTriangle(94,0,19,19);
- const bottomLeft=foldTriangle(94,100,19,-19);
- const topRight=foldMirror(topLeft);
- const bottomRight=foldMirror(bottomLeft);
- add('Gập góc trong trên trái','down','Ấn góc trên trái vào lớp giữa.',{3:topLeft});
- add('Gập góc trong dưới trái','up','Ấn góc dưới trái vào lớp giữa.',{4:bottomLeft});
- add('Gập góc trong trên phải','down','Ấn góc trên phải vào lớp giữa.',{5:topRight});
- add('Gập góc trong dưới phải','up','Ấn góc dưới phải vào lớp giữa.',{6:bottomRight});
- add('Mở góc ngoài bên trái','left','Nhấc riêng vạt ngoài vừa lấy nếp ở bên trái.',{3:null});
- add('Gập lại vạt ngoài trái','right','Gập vạt trái theo nếp nhỏ nằm sát mép.',
-  {3:foldTriangle(94,0,13,14)});
- add('Mở góc ngoài bên phải','right','Nhấc riêng vạt ngoài vừa lấy nếp ở bên phải.',{5:null});
- add('Gập lại vạt ngoài phải','left','Gập vạt phải theo nếp nhỏ nằm sát mép.',
-  {5:foldMirror(foldTriangle(94,0,13,14))});
+ // The pleats reveal a top layer over the continuous backing strip.
+ // Trimming that outline exposes the paper underneath each folded corner.
+ const upper=7;
+ const layerLeft=94,layerRight=306;
+ let corners=[0,0,0,0];
+ function upperLayer(){
+  const [topLeft,bottomLeft,topRight,bottomRight]=corners;
+  return [[layerLeft+topLeft,0],[layerRight-topRight,0],
+   [layerRight,topRight],[layerRight,100-bottomRight],
+   [layerRight-bottomRight,100],[layerLeft+bottomLeft,100],
+   [layerLeft,100-bottomLeft],[layerLeft,topLeft]];
+ }
+ function corner(label,direction,hint,index,depth){
+  const length=depth||corners[index];
+  corners[index]=depth;
+  const top=index%2===0;
+  const mirror=index>1?foldMirror:points=>points;
+  const triangle=flat=>mirror(foldTriangle(layerLeft,top?0:100,length,top?length:-length,flat));
+  add(label,direction,hint,{
+   [upper]:upperLayer(),
+   [3+index]:depth?triangle(false):null
+  },{corner:{face:3+index,flat:triangle(true)}});
+ }
+ add('Lật sang mặt sau','up','Lật dải giấy. Hai nếp ở hai đầu tạo lớp giấy nổi ở giữa.',
+  {[band]:WISH_FLAT[band],[left]:WISH_FLAT[left],[right]:WISH_FLAT[right],[upper]:upperLayer()},{turn:'X'});
+ corner('Gập góc trong trên trái','down','Chỉ gập góc trên trái của lớp giấy nổi.',0,19);
+ corner('Gập góc trong dưới trái','up','Gập góc dưới trái của lớp giấy nổi theo đường chéo.',1,19);
+ corner('Gập góc trong trên phải','down','Gập góc trên phải của lớp giấy nổi theo đường chéo.',2,19);
+ corner('Gập góc trong dưới phải','up','Gập góc dưới phải của lớp giấy nổi theo đường chéo.',3,19);
+ corner('Mở góc ngoài bên trái','left','Nhấc riêng vạt ngoài vừa lấy nếp ở bên trái.',0,0);
+ corner('Gập lại vạt ngoài trái','right','Gập riêng vạt trái theo nếp nhỏ sát mép.',0,13);
+ corner('Mở góc ngoài bên phải','right','Nhấc riêng vạt ngoài vừa lấy nếp ở bên phải.',2,0);
+ corner('Gập lại vạt ngoài phải','left','Gập riêng vạt phải theo nếp nhỏ sát mép.',2,13);
 
- add('Kéo và miết phần giữa bên trái','left','Kéo nếp trái ra ngoài rồi ép phẳng lên lớp giấy bên dưới.',
-  {[band]:[[94,22],[200,0],[306,0],[306,100],[94,77],[94,50]],3:null,4:null});
+ add('Kéo và miết phần giữa bên trái','left','Kéo vạt của lớp trên ra rồi ép phẳng lên lớp giấy bên dưới.',
+  {[band]:[[94,22],[200,0],[306,0],[306,100],[94,77],[94,50]],3:null,4:null,
+   [upper]:[[94,22],[293,0],[306,13],[306,81],[287,100],[94,77],[94,77],[94,22]]});
  add('Kéo và miết phần giữa bên phải','right','Ép phẳng tương tự ở bên phải để tạo dải giữ lời ước.',
-  {[band]:foldRect(94,22,306,77),5:null,6:null});
+  {[band]:foldRect(94,22,306,77),5:null,6:null,[upper]:null});
  add('Lật mặt có dải lời ước','up','Lật lại để thấy hai ô vuông nối bằng dải ngang.',{},{turn:'X'});
 
  const endSquare=foldRect(16,0,68,100);
@@ -274,7 +292,7 @@ function wishFoldingDialog(onDone){
  panel.hidden=true;
  const paper=element('div','','wish-fold-model');
  paper.setAttribute('aria-hidden','true');
- const faces=['middle','left','right','flap','flap','flap','flap'].map(kind=>element('span','',`wish-fold-face wish-fold-${kind}`));
+ const faces=['middle','left','right','flap','flap','flap','flap','upper'].map(kind=>element('span','',`wish-fold-face wish-fold-${kind}`));
  const creases=[25,37.5,50,62.5,75].map(position=>{
   const line=element('span','','wish-fold-crease');
   line.style.left=`${position}%`;
@@ -334,12 +352,13 @@ function wishFoldingDialog(onDone){
    if(motionAllowed()&&paper.animate){
     const timing={duration:auto?290:460,easing:'cubic-bezier(.24,.7,.28,1)'};
     animations=faces.flatMap((face,index)=>{
-     const from=current[index],to=fold.pose[index];
+     const flat=fold.corner?.face===index?fold.corner.flat:null;
+     const from=current[index]||flat,to=fold.pose[index]||flat;
      if(!from&&!to)return [];
      face.hidden=false;
      return [face.animate([
-      {clipPath:foldPath(from||foldPoint(to[0])),opacity:from?1:0},
-      {clipPath:foldPath(to||foldPoint(from[0])),opacity:to?1:0}
+      {clipPath:foldPath(from||foldPoint(to)),opacity:from?1:0},
+      {clipPath:foldPath(to||foldPoint(from)),opacity:to?1:0}
      ],timing)];
     });
     if(fold.turn)animations.push(paper.animate([
