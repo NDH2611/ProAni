@@ -386,7 +386,7 @@ function wishFoldingDialog(onDone){
     animations=faces.flatMap(({layer,surface},index)=>{
      const flat=fold.corner?.face===index?fold.corner.flat:null;
      const from=current[index]||flat,to=fold.pose[index]||flat;
-     if(!from&&!to)return [];
+     if(from===to)return [];
      layer.hidden=false;
      layer.dataset.raised=String(foldShadow(current,index)||foldShadow(fold.pose,index));
      return [surface.animate([
