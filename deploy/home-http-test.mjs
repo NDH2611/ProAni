@@ -5,7 +5,18 @@ const auth=(u,p=tokens[u])=>'Basic '+Buffer.from(u+':'+p).toString('base64');
 const call=(path,options={})=>fetch(base+path,{redirect:'manual',signal:AbortSignal.timeout(30000),...options});
 let r=await call('');ok('guest blocked at edge',()=>assert.equal(r.status,401));
 r=await call('api/v1/health',{headers:{authorization:auth('hoa','0'.repeat(64))}});ok('wrong edge password rejected',()=>assert.equal(r.status,401));
-r=await call('',{headers:{authorization:auth('hoa')}});ok('first gate account opens HTML',()=>assert.equal(r.status,200));
+r=await call('',{headers:{authorization:auth('hoa')}});
+assert.equal(r.status,200);
+const html=await r.text();
+const appVersion=readFileSync(new URL('../VERSION',import.meta.url),'utf8').trim();
+const registry=await call('assets/js/occasions.js?v=wish1',{headers:{authorization:auth('hoa')}});
+assert.equal(registry.status,200);
+const registrySource=await registry.text();
+ok('first gate account receives release version and wish tree registry',()=>{
+ assert.ok(html.includes(`id="appVersion" class="app-version">v${appVersion}</span>`));
+ assert.ok(html.indexOf('id="appVersion"')<html.indexOf('id="motion"'));
+ assert.match(registrySource,/id:'wishes'/);
+});
 r=await call('api/v1/health/database',{headers:{authorization:auth('huong')}});ok('second gate account reaches database health',()=>assert.equal(r.status,200));
 for(const path of ['api/config/database.local.php','api/core/media.php']){r=await call(path,{headers:{authorization:auth('hoa')}});ok('private file denied '+path,()=>assert.equal(r.status,403));}
 r=await call('api/v1/books/diary',{headers:{authorization:auth('hoa')}});ok('edge alone does not authorize books',()=>assert.equal(r.status,401));

@@ -1,4 +1,4 @@
-param([string]$Project='C:\xampp\htdocs\ProAni',[ValidateRange(1024,65535)][int]$Port=18082)
+param([string]$Project='C:\xampp\htdocs\ProAni',[ValidateRange(1024,65535)][int]$Port=18082,[switch]$KeepPreview)
 $ErrorActionPreference='Stop'
 Set-Location -LiteralPath $Project
 $php='C:\xampp\php\php.exe'
@@ -39,6 +39,15 @@ services:
  try{Get-Content -Raw -LiteralPath deploy/home-import.php | & docker compose -p $name -f deploy/compose.yaml -f deploy/compose.home.yaml -f $override exec -T web php;if($LASTEXITCODE -ne 0){throw 'Fixture import failed'}}finally{DC exec -T web rm -f /tmp/proani-home-seed.json}
  & node deploy/home-http-test.mjs (Join-Path $dir 'fixture-tokens.json') "http://127.0.0.1:${Port}/ProAni/";if($LASTEXITCODE -ne 0){throw 'Authenticated Docker test failed'}
  Write-Host 'PASS isolated Docker edge and application regression'
+ if($KeepPreview){
+   $tokens=Get-Content -LiteralPath (Join-Path $dir 'fixture-tokens.json') -Raw | ConvertFrom-Json
+   $preview="http://localhost:${Port}/ProAni/"
+   Write-Host "PREVIEW READY - $preview"
+   Write-Host "Cong thu: username hoa, password $($tokens.hoa)"
+   Write-Host "Trong laptop: ngay 01012000, tai khoan Hoa, PIN 123456."
+   Write-Host 'Tai khoan thu da dong y chia se, moi thay doi chi nam trong du lieu thu.'
+   [void](Read-Host 'Giu terminal nay mo khi xem. Nhan Enter khi xong de tat preview')
+ }
 }finally{
  try{if($started){DC down -v --remove-orphans};Remove-Item -LiteralPath $dir -Recurse -Force}catch{Write-Warning "Fixture cleanup failed; retained only $name / $dir";throw}
  finally{$env:PROANI_PRIVATE_DIR=$oldP;$env:PROANI_CONFIG_DIR=$oldC;$env:PROANI_GATE_MODE=$oldM;$env:PROANI_GATE_PROJECT=$oldG}
