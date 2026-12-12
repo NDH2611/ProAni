@@ -260,12 +260,11 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 }
 .wish-dust {
   position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%,-50%);
   pointer-events: none;
 }
-.wish-dust .wish-spark { width: 7px; height: 7px; }
 body.still .wish-dust { display: none; }
 .wish-attachment { padding: 10px; }
 .wish-attachment .photo-box {

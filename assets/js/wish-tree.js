@@ -63,33 +63,96 @@ function renderWishTree(rows,mount){
 }
 
 function dissolveWish(target,color){
- const dust=element('span','','wish-dust');
- dust.setAttribute('aria-hidden','true');
- const heart=wishHeart();
- heart.style.setProperty('--wish-color',color);
- dust.append(heart);
- target.append(dust);
+ const dust=element('canvas','','wish-dust');
+ const paper=element('canvas');
+ const ctx=dust.getContext('2d');
+ const ink=paper.getContext('2d',{willReadFrequently:true});
+ if(!ctx||!ink)return;
 
- const animations=[heart.animate(
-  [{opacity:1,transform:'scale(1)'},{opacity:.55,offset:.35},{opacity:0,transform:'scale(.74)'}],
-  {duration:600,easing:'ease-out',fill:'forwards'})];
- const shades=[color,'#ffe6f0','#fff7d8','#fff'];
- for(let i=0;i<24;i++){
-  const star=element('i','','media-trail-particle wish-spark');
-  const angle=i*2.39996;
-  const radius=18+Math.random()*48;
-  const x=Math.cos(angle),y=Math.sin(angle);
-  star.style.left=`${50+x*(10+Math.random()*23)}%`;
-  star.style.top=`${48+y*(10+Math.random()*22)}%`;
-  star.style.color=shades[i%shades.length];
-  dust.append(star);
-  animations.push(star.animate([
-   {opacity:0,transform:'translate(-50%,-50%) scale(.25)'},
-   {opacity:1,offset:.24},
-   {opacity:0,transform:`translate(${x*radius}px,${y*radius-19}px) rotate(${i*23}deg) scale(.15)`}
-  ],{duration:560+Math.random()*330,delay:Math.random()*120,easing:'ease-out',fill:'both'}));
+ const width=Math.round(target.clientWidth*.8);
+ const height=Math.round(Math.min(width/1.09,target.clientHeight*.92));
+ if(width<1||height<1)return;
+ const margin=88;
+ const scale=Math.min(devicePixelRatio||1,2);
+ const fieldWidth=width+2*margin,fieldHeight=height+2*margin;
+ dust.width=Math.ceil(fieldWidth*scale);
+ dust.height=Math.ceil(fieldHeight*scale);
+ dust.style.width=`${fieldWidth}px`;
+ dust.style.height=`${fieldHeight}px`;
+ dust.setAttribute('aria-hidden','true');
+ ctx.scale(scale,scale);
+
+ // Sample the origami silhouette into tiles. Every piece keeps its original
+ // position until the wind separates it from the rest of the heart.
+ paper.width=width;
+ paper.height=height;
+ const outline=[[.5,.15],[.35,.03],[.19,.02],[.07,.12],[.02,.29],[.08,.5],
+  [.5,.97],[.92,.5],[.98,.29],[.93,.12],[.81,.02],[.65,.03]];
+ ink.beginPath();
+ for(const [x,y] of outline)ink.lineTo(x*width,y*height);
+ ink.closePath();
+ ink.clip();
+ ink.fillStyle=color;
+ ink.fillRect(0,0,width,height);
+ const light=ink.createLinearGradient(0,0,width,height);
+ light.addColorStop(0,'#ffffff55');
+ light.addColorStop(.46,'#ffffff00');
+ light.addColorStop(1,'#6b2c4950');
+ ink.fillStyle=light;
+ ink.fillRect(0,0,width,height);
+ ink.fillStyle='#542b4737';
+ ink.fillRect(width/2,0,1,height);
+
+ const pixels=ink.getImageData(0,0,width,height).data;
+ const pieces=[];
+ const step=Math.max(2,Math.round(width/19));
+ const shades=['#fff7d8','#fff','#ffe5f4'];
+ let end=0;
+ for(let y=0;y<height;y+=step){
+  for(let x=0;x<width;x+=step){
+   const w=Math.min(step,width-x),h=Math.min(step,height-y);
+   const visible=Array.from({length:h},(_,row)=>row).some(row=>{
+    for(let col=0;col<w;col++)if(pixels[((y+row)*width+x+col)*4+3])return true;
+    return false;
+   });
+   if(!visible)continue;
+   const delay=(1-x/width)*270+Math.random()*145;
+   const lifetime=510+Math.random()*270;
+   pieces.push({x,y,w,h,delay,lifetime,dx:28+Math.random()*36,
+    dy:(y/height-.7)*48-12-Math.random()*24,star:Math.random()<.29,
+    shade:shades[pieces.length%shades.length]});
+   end=Math.max(end,delay+lifetime);
+  }
  }
- Promise.allSettled(animations.map(animation=>animation.finished)).then(()=>dust.remove());
+
+ target.append(dust);
+ const start=performance.now();
+ function draw(now){
+  const elapsed=now-start;
+  if(!dust.isConnected||!motionAllowed()||elapsed>=end){dust.remove();return;}
+  ctx.clearRect(0,0,fieldWidth,fieldHeight);
+  for(const p of pieces){
+   const progress=Math.max(0,(elapsed-p.delay)/p.lifetime);
+   if(progress>=1)continue;
+   const x=margin+p.x+p.dx*progress,y=margin+p.y+p.dy*progress;
+   ctx.globalAlpha=(1-progress)*(1-Math.min(1,progress*4));
+   if(ctx.globalAlpha>0)ctx.drawImage(paper,p.x,p.y,p.w,p.h,x,y,p.w,p.h);
+   if(progress===0)continue;
+   const glow=Math.min(1,progress*7)*(1-progress)**1.35;
+   const size=p.star?2.2+p.w*.38:1+p.w*.15;
+   ctx.globalAlpha=glow*.7;
+   ctx.fillStyle=color;
+   ctx.fillRect(x-size/2-.4,y-.8,size+.8,1.6);
+   if(p.star)ctx.fillRect(x-.8,y-size/2-.4,1.6,size+.8);
+   ctx.globalAlpha=glow;
+   ctx.fillStyle=p.shade;
+   ctx.fillRect(x-size/2,y-.45,size,.9);
+   if(p.star)ctx.fillRect(x-.45,y-size/2,.9,size);
+  }
+  ctx.globalAlpha=1;
+  requestAnimationFrame(draw);
+ }
+ draw(start);
 }
 
 function showWishPaper(rows,index,trigger){
