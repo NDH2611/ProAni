@@ -188,7 +188,8 @@ const reflectFoldTip=(tip,[ax,ay],[bx,by])=>{
 
 const FOLD_FACE_KINDS=[
  'middle','left','right','flap','flap','flap','flap','upper','pleat','pleat',
- 'corner','corner','corner','corner','corner','corner','corner','corner'
+ 'corner','corner','corner','corner','corner','corner','corner','corner',
+ 'tab','tab','tab','tab'
 ];
 const WISH_FLAT=[
  foldRect(100,0,300,100),foldRect(0,0,100,100),foldRect(300,0,400,100),
@@ -199,11 +200,12 @@ function buildWishFolds(){
  const [band,left,right]=[0,1,2];
  const folds=[];
  const pose=[...WISH_FLAT];
- let guides=[];
+ let guides=[],side='strip';
  const add=(label,direction,hint,changes={},options={})=>{
   Object.assign(pose,changes);
   guides=options.guides??guides;
-  folds.push({label,direction,hint,pose:[...pose],guides,turn:options.turn,corner:options.corner});
+  side=options.side??side;
+  folds.push({label,direction,hint,pose:[...pose],guides,side,turn:options.turn,corner:options.corner});
  };
  const full=()=>({[band]:WISH_FLAT[band],[left]:WISH_FLAT[left],[right]:WISH_FLAT[right]});
 
@@ -251,7 +253,8 @@ function buildWishFolds(){
   },{corner:{face:3+index,flat:triangle(true)}});
  }
  add('Lật sang mặt sau','up','Lật dải giấy. Hai nếp ở hai đầu tạo lớp giấy nổi ở giữa.',
-  {[band]:WISH_FLAT[band],[left]:WISH_FLAT[left],[right]:WISH_FLAT[right],[upper]:upperLayer()},{turn:'X'});
+  {...full(),[left]:foldRect(33,0,100,100),[right]:foldRect(300,0,367,100),[upper]:upperLayer()},
+  {side:'corners',turn:'Y'});
  corner('Gập góc trong trên trái','down','Chỉ gập góc trên trái của lớp giấy nổi.',0,19);
  corner('Gập góc trong dưới trái','up','Gập góc dưới trái của lớp giấy nổi theo đường chéo.',1,19);
  corner('Gập góc trong trên phải','down','Gập góc trên phải của lớp giấy nổi theo đường chéo.',2,19);
@@ -268,20 +271,27 @@ function buildWishFolds(){
   [bottomPleat]:[[start+7,75-depth],[(start+end)/2,75-depth],[end-7,75-depth],[end,75],[start,75],[start,75]]
  });
  add('Kéo và miết phần giữa bên trái','left','Kéo vạt của lớp trên ra rồi ép phẳng lên lớp giấy bên dưới.',
-  {[band]:[[94,22],[200,0],[306,0],[306,100],[94,75],[94,50]],3:null,4:null,
+  {[band]:[[94,22],[200,0],[306,0],[306,100],[94,75],[94,50]],[left]:WISH_FLAT[left],3:null,4:null,
    [upper]:[[94,22],[293,0],[306,13],[306,81],[287,100],[94,75],[94,75],[94,22]]});
  add('Kéo và miết phần giữa bên phải','right','Ép phẳng tương tự ở bên phải để tạo dải giữ lời ước.',
-  {[band]:foldRect(94,22,306,75),5:null,6:null,[upper]:null,...pleats(100,300)});
- add('Lật mặt có dải lời ước','up','Lật lại để thấy hai ô vuông nối bằng dải ngang.',
-  pleats(100,300,5),{turn:'X'});
+  {[band]:foldRect(94,22,306,75),[right]:WISH_FLAT[right],5:null,6:null,[upper]:null,...pleats(100,300)});
+ add('Lật mặt có dải lời ước','up','Lật sang mặt phẳng. Hai ô vuông nằm trên dải ngang.',
+  {[topPleat]:null,[bottomPleat]:null},{side:'squares',turn:'X'});
 
  const endSquare=[[16,0],[16,0],[68,0],[68,0],[68,100],[16,100]];
  const strip=foldRect(66,22,334,75);
  add('Gập đôi ô vuông phải','left','Gập ô phải theo nếp dọc.',
-  {[band]:foldRect(94,22,334,75),[right]:foldMirror(endSquare),...pleats(100,332,5)});
+  {[band]:foldRect(94,22,334,75),[right]:foldMirror(endSquare)});
  add('Gập đôi ô vuông trái','right','Gập ô trái theo nếp dọc tương tự.',
-  {[band]:strip,[left]:endSquare,...pleats(68,332,5)});
- add('Lật giấy trước khi tạo góc','down','Đặt mặt có các vạt lên trên.',pleats(68,332,8),{turn:'X'});
+  {[band]:strip,[left]:endSquare});
+
+ // From the back, the two pleats sit above the band and terminate in
+ // the small tucked corners where the band meets each folded wing.
+ const topTab=foldCornerTriangle([57,22],[76,32],[70,22]);
+ const bottomTab=foldCornerTriangle([57,75],[76,65],[70,75]);
+ add('Lật giấy trước khi tạo góc','down','Đặt mặt có các vạt lên trên.',
+  {...pleats(66,334,10),18:topTab,19:bottomTab,20:foldMirror(topTab),21:foldMirror(bottomTab)},
+  {side:'tabs',turn:'X'});
 
  const bottom=[[16,0],[16,0],[68,0],[68,0],[68,100],[16,56]];
  const innerTop=[[16,0],[16,0],[46,0],[68,18],[68,100],[16,56]];
@@ -313,7 +323,7 @@ function buildWishFolds(){
 
  const rightHeart=foldMirror(heart);
  const backLayers=Object.fromEntries(FOLD_FACE_KINDS.slice(topPleat).map((_,index)=>[index+topPleat,null]));
- add('Lật ra mặt trước','up','Kiểm tra hai nửa tim và phần lời ước ở giữa.',backLayers,{turn:'X'});
+ add('Lật ra mặt trước','up','Kiểm tra hai nửa tim và phần lời ước ở giữa.',backLayers,{side:'heart',turn:'Y'});
  add('Khép nửa phải','left','Gấp dải bên phải về nếp giữa.',{[right]:foldShift(rightHeart,-134),[band]:foldRect(66,22,202,75)});
  add('Khép nửa trái','right','Gấp phần bên trái để hai mép tim gặp nhau.',
   {[left]:foldShift(heart,134),[band]:foldRect(200,22,200,75)});
@@ -335,16 +345,31 @@ function foldShadow(frame,index){
  return Math.min(right,innerRight)-Math.max(left,innerLeft)>6;
 }
 
-function foldContact(frame,index){
+function foldContact(frame,index,side){
  const panel=frame[index];
- if(!panel||index<1||index>2||panel===WISH_FLAT[index])return 'none';
+ if(!panel||index>2)return 'none';
+
+ if(index===0&&side==='squares'){
+  const [,leftEdge]=foldExtent(frame[1]);
+  const [rightEdge]=foldExtent(frame[2]);
+  return `linear-gradient(90deg,#62304c3a ${leftEdge/4}%,transparent ${leftEdge/4+2}% ${rightEdge/4-2}%,#62304c29 ${rightEdge/4}%)`;
+ }
+ if(index===0&&side==='tabs'){
+  return 'linear-gradient(180deg,transparent 31%,#63304838 32%,transparent 38% 59%,#fff3 64%,transparent 66%)';
+ }
+ if(index===0||side==='squares'||side==='heart'||panel===WISH_FLAT[index])return 'none';
  const [start,end]=foldExtent(panel);
  const [bandStart,bandEnd]=foldExtent(frame[0]);
  const edge=index===1?end:start;
  if(Math.min(Math.abs(edge-bandStart),Math.abs(edge-bandEnd))>18&&
     Math.min(end,bandEnd)-Math.max(start,bandStart)<1)return 'none';
- // Paint the inner crease on its own clipped face, so it moves with the paper.
  const x=edge/4;
+ if(side==='tabs'){
+  // The interior margin is now a rounded paper hinge lit from above.
+  return index===1
+   ? `linear-gradient(90deg,transparent ${x-2}%,#fff4 ${x-.55}%,#63304822 ${x}%)`
+   : `linear-gradient(90deg,#63304824 ${x}%,#fff3 ${x+.55}%,transparent ${x+2}%)`;
+ }
  return index===1
   ? `linear-gradient(90deg,transparent ${x-1.5}%,#63304831 ${x-.3}%,#fff3 ${x-.1}%,transparent ${x}%)`
   : `linear-gradient(90deg,transparent ${x}%,#fff3 ${x+.1}%,#63304831 ${x+.3}%,transparent ${x+1.5}%)`;
@@ -445,7 +470,9 @@ function wishFoldingDialog(onDone){
   const run=session;
   do {
    const fold=WISH_FOLDS[step];
-   if(motionAllowed()&&paper.animate){
+   if(motionAllowed()&&paper.animate&&fold.turn){
+    if(!await turnPaper(fold,run))return;
+   }else if(motionAllowed()&&paper.animate){
     const timing={duration:auto?290:460,easing:'cubic-bezier(.24,.7,.28,1)'};
     paper.dataset.folding='true';
     animations=faces.flatMap(({layer,surface},index)=>{
@@ -457,7 +484,7 @@ function wishFoldingDialog(onDone){
      const settledShadow=foldShadow(fold.pose,index)?FOLD_EDGE_SHADOW:FOLD_FLAT_SHADOW;
      const startPath=foldPath(from||foldPoint(to));
      const endPath=foldPath(to||foldPoint(from));
-     const lifts=!fold.turn&&(fold.corner?Boolean(flat):index===1||index===2);
+     const lifts=fold.corner?Boolean(flat):index===1||index===2;
      const frames=[
       {clipPath:startPath,opacity:from?1:0,transform:'none',filter:'brightness(1)'},
       {clipPath:endPath,opacity:to?1:0,transform:'none',filter:'brightness(1)'}
@@ -481,15 +508,10 @@ function wishFoldingDialog(onDone){
      motions.push(surface.animate(frames,timing));
      return motions;
     });
-    if(fold.turn)animations.push(paper.animate([
-     {transform:'none'},
-     {transform:`perspective(600px) rotate${fold.turn}(82deg)`},
-     {transform:'none'}
-    ],timing));
     await Promise.allSettled(animations.map(motion=>motion.finished));
    }
    if(run!==session)return;
-   paint(fold.pose,fold.guides);
+   paint(fold.pose,fold.guides,fold.side);
    paper.dataset.fold=++step;
    status();
   }while(auto&&step<WISH_FOLDS.length);
@@ -498,15 +520,39 @@ function wishFoldingDialog(onDone){
   if(step===WISH_FOLDS.length){stop(false);onDone();}
   else next.focus({preventScroll:true});
  }
- function paint(frame,guides=[]){
+ async function turnPaper(fold,run){
+  const duration=auto?145:230;
+  const sign=fold.direction==='up'?-1:1;
+  const edge=angle=>`perspective(650px) rotate${fold.turn}(${angle}deg)`;
+  function half(from,to,easing){
+   const motion=paper.animate([{transform:from},{transform:to}],{duration,easing,fill:'both'});
+   animations=[motion];
+   return motion;
+  }
+  paper.dataset.folding='true';
+  const away=half(edge(0),edge(90*sign),'ease-in');
+  await away.finished.catch(()=>{});
+  if(run!==session)return false;
+
+  // Exchange the visible layer stack while the paper is edge-on.
+  paint(fold.pose,fold.guides,fold.side);
+  const toward=half(edge(-90*sign),edge(0),'ease-out');
+  away.cancel();
+  await toward.finished.catch(()=>{});
+  if(run!==session)return false;
+  toward.cancel();
+  return true;
+ }
+ function paint(frame,guides=[],side='strip'){
   current=frame;
+  paper.dataset.side=side;
   delete paper.dataset.folding;
   for(const [index,{layer,surface}] of faces.entries()){
    layer.hidden=!frame[index];
    layer.dataset.raised=String(foldShadow(frame,index));
    if(frame[index]){
     surface.style.clipPath=foldPath(frame[index]);
-    surface.style.setProperty('--wish-fold-contact',foldContact(frame,index));
+    surface.style.setProperty('--wish-fold-contact',foldContact(frame,index,side));
    }
   }
   for(const {line,position} of creases){

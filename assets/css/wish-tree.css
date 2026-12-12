@@ -256,6 +256,24 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 .wish-fold-corner[data-raised=true] > .wish-fold-surface {
   background: linear-gradient(152deg,#fff5,transparent 45%,#67243c3a),var(--wish-color);
 }
+.wish-fold-tab { z-index: 1; }
+.wish-fold-tab[data-raised=true],
+.wish-fold-model[data-side=tabs] .wish-fold-pleat[data-raised=true] {
+  filter: drop-shadow(.3px .75px .45px #52243b61) drop-shadow(.5px 1.15px 1px #5c294432);
+}
+.wish-fold-tab[data-raised=true] > .wish-fold-surface {
+  background: linear-gradient(165deg,#fff5,transparent 55%,#67243c29),var(--wish-color);
+}
+.wish-fold-model[data-side=tabs] .wish-fold-middle > .wish-fold-surface {
+  background: var(--wish-fold-contact),linear-gradient(155deg,#fff2,#69283e21),var(--wish-color);
+}
+.wish-fold-model[data-side=squares] :is(.wish-fold-left,.wish-fold-right) {
+  z-index: 1;
+  filter: drop-shadow(.35px .7px .6px #52243b4a);
+}
+.wish-fold-model[data-side=heart] :is(.wish-fold-left,.wish-fold-right) {
+  filter: none;
+}
 .wish-fold-crease {
   position: absolute;
   z-index: 3;
