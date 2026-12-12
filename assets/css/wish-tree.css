@@ -210,20 +210,63 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   padding: 0;
   opacity: 1;
 }
-.wish-dialog[data-phase=folded] .wish-heart::before {
-  animation: wish-creases .55s cubic-bezier(.24,.74,.22,1) both;
+.wish-folding { margin: 8px 0; perspective: 720px; }
+.wish-folding .wish-actions + .wish-actions { margin-top: 10px; }
+.wish-fold-model {
+  width: min(58vw, 215px);
+  aspect-ratio: 1;
+  margin: 12px auto 0;
+  background:
+    linear-gradient(90deg, transparent 49%, #75415e38 50%, transparent 51%),
+    linear-gradient(0deg, transparent 35%, #75415e35 36%, transparent 37% 63%, #fff7 64%, transparent 65%),
+    linear-gradient(145deg, #fff7, transparent 45%, #6b2c493f),
+    var(--wish-color);
+  touch-action: none;
+  cursor: grab;
 }
-.wish-dialog[data-phase=folded] .wish-heart::after { animation: wish-facets .55s ease both; }
-@keyframes wish-creases {
-  0% { clip-path: polygon(50% 0,35% 0,19% 0,8% 0,8% 29%,8% 100%,50% 100%,92% 100%,92% 29%,92% 0,81% 0,65% 0); }
-  55% { clip-path: polygon(50% 13%,35% 5%,19% 4%,10% 12%,6% 29%,15% 51%,50% 93%,85% 51%,94% 29%,90% 12%,81% 4%,65% 5%); }
+.wish-fold-model:active { cursor: grabbing; }
+.wish-fold-model[data-fold="4"],
+.wish-fold-model[data-fold="5"],
+.wish-fold-model[data-fold="6"] {
+  background: linear-gradient(145deg,#fff6 27%, transparent 28% 57%,#6b2c493f 58%),var(--wish-color);
 }
-@keyframes wish-facets { 0%, 30% { opacity: 0; } }
-.wish-dialog[data-phase=folded] .wish-paper-shape { animation: wish-fold .55s cubic-bezier(.24,.74,.22,1) both; }
-@keyframes wish-fold {
-  0% { transform: rotateY(-30deg) scale(1.11); }
-  55% { transform: rotateY(16deg) scale(.88); }
-  100% { transform: rotateY(0) scale(1); }
+.wish-fold-hint { min-height: 2.5em; margin: 3px 0 8px; }
+.wish-open-sheet {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(22px, 1fr) minmax(0, 5fr) minmax(22px, 1fr);
+  align-items: center;
+  perspective: 900px;
+  margin: 15px 0;
+}
+.wish-open-sheet .wish-inside {
+  z-index: 1;
+  margin: 0;
+  background: color-mix(in srgb, var(--wish-color) 28%, #fffaf1);
+}
+.wish-wing {
+  min-height: 105px;
+  height: 77%;
+  transform-origin: right center;
+  clip-path: polygon(0 25%,24% 10%,67% 0,100% 12%,100% 100%,12% 73%);
+  background:
+    linear-gradient(75deg,#fff5, transparent 51%,#53283d60),
+    var(--wish-color);
+}
+.wish-wing:nth-child(3) {
+  transform-origin: left center;
+  clip-path: polygon(100% 25%,76% 10%,33% 0,0 12%,0 100%,88% 73%);
+  background: linear-gradient(-75deg,#fff5, transparent 51%,#53283d60),var(--wish-color);
+}
+.wish-opening-heart {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: min(25vw,140px);
+  z-index: 2;
+  pointer-events: none;
+}
+@media (max-width: 540px) {
+ .wish-open-sheet { grid-template-columns: minmax(14px, 1fr) minmax(0, 11fr) minmax(14px, 1fr); }
 }
 .wish-dialog[data-phase=open] .wish-paper-stage { display: none; }
 .wish-inside {
