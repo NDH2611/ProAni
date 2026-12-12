@@ -10,10 +10,23 @@ const newWish=()=>({left:'',right:'',color:''});
 const newWishTree=()=>Array.from({length:WISH_CORDS*WISH_SLOTS},newWish);
 const wishColor=color=>/^#[0-9a-f]{6}$/i.test(color)?color:(WISH_COLORS[color]||WISH_COLORS.rose);
 
+const WISH_HEART_OUTLINE='M50 22 C39 4 24 0 13 9 C2 17 0 32 5 46 C11 65 27 83 50 98 C73 83 89 65 95 46 C100 32 98 17 87 9 C76 0 61 4 50 22 Z';
+const WISH_HEART_MASK=`url("data:image/svg+xml,${encodeURIComponent(
+ `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="${WISH_HEART_OUTLINE}"/></svg>`
+)}")`;
+
 function wishHeart(){
  const heart=element('span','','wish-heart');
+ heart.style.setProperty('--wish-heart-mask',WISH_HEART_MASK);
  heart.setAttribute('aria-hidden','true');
  return heart;
+}
+
+function wishWing(side){
+ const wing=element('span','',`wish-wing wish-wing-${side}`);
+ wing.setAttribute('aria-hidden','true');
+ wing.append(wishHeart());
+ return wing;
 }
 
 function wishButton(label,action,cls='wish-button'){
@@ -42,6 +55,7 @@ function renderWishTree(rows,mount){
    if(wish.color){
     const button=wishButton('',()=>openHungWish(rows,index,button),'wish-slot hung');
     button.dataset.slot=index;
+    button.setAttribute('aria-expanded','false');
     button.setAttribute('aria-label',`Xem điều ước · Dây ${cord+1}, ô ${slot+1}`);
     button.append(wishHeart());
     button.style.setProperty('--wish-color',wishColor(wish.color));
@@ -86,12 +100,9 @@ function dissolveWish(target,color){
  // position until the wind separates it from the rest of the heart.
  paper.width=width;
  paper.height=height;
- const outline=[[.5,.15],[.35,.03],[.19,.02],[.07,.12],[.02,.29],[.08,.5],
-  [.5,.97],[.92,.5],[.98,.29],[.93,.12],[.81,.02],[.65,.03]];
- ink.beginPath();
- for(const [x,y] of outline)ink.lineTo(x*width,y*height);
- ink.closePath();
- ink.clip();
+ ink.scale(width/100,height/100);
+ ink.clip(new Path2D(WISH_HEART_OUTLINE));
+ ink.setTransform(1,0,0,1,0,0);
  ink.fillStyle=color;
  ink.fillRect(0,0,width,height);
  const light=ink.createLinearGradient(0,0,width,height);
@@ -257,39 +268,39 @@ function wishFoldingDialog(onDone){
 
 async function openHungWish(rows,index,button){
  if(saving||coverBusy||$('wishBoard').querySelector('.wish-hinges,dialog[open]'))return;
- if(!motionAllowed()||!button.animate){
-  showWishPaper(rows,index,button);
-  return;
- }
-
  const hinge=element('span','','wish-hinges');
  hinge.setAttribute('aria-hidden','true');
  const ribbon=element('span','','wish-hinge-ribbon');
- const halves=['left','right'].map(side=>{
-  const half=element('span','',`wish-hinge-${side}`);
-  half.append(wishHeart());
-  return half;
- });
- hinge.append(ribbon,...halves);
+ const left=wishWing('left'),right=wishWing('right');
+ hinge.append(ribbon,left,right);
  button.append(hinge);
- button.setAttribute('aria-busy','true');
- const timing={duration:560,easing:'cubic-bezier(.24,.74,.24,1)',fill:'forwards'};
- const wings=halves.map((half,i)=>{
-  const direction=i===0?-1:1;
-  return half.animate([
-   {transform:'none'},
-   {transform:`translateX(${direction*43}%) rotateY(${direction*45}deg)`,offset:.58},
-   {transform:`translateX(${direction*64}%) rotateY(${direction*11}deg)`}
-  ],timing);
- });
- const middle=ribbon.animate([
-  {transform:'scaleX(0)',opacity:0},
-  {transform:'scaleX(1)',opacity:1}
- ],timing);
- await Promise.allSettled([...wings,middle].map(animation=>animation.finished));
- hinge.remove();
- button.removeAttribute('aria-busy');
- if(button.isConnected&&$('book').classList.contains('active'))showWishPaper(rows,index,button);
+ button.setAttribute('aria-expanded','true');
+ const restore=()=>{
+  hinge.remove();
+  button.setAttribute('aria-expanded','false');
+ };
+
+ if(motionAllowed()&&button.animate){
+  button.setAttribute('aria-busy','true');
+  const timing={duration:560,easing:'cubic-bezier(.24,.74,.24,1)'};
+  const wings=[left,right].map((half,i)=>{
+   const direction=i===0?-1:1;
+   return half.animate([
+    {transform:'none'},
+    {transform:`translateX(${direction*66}%) rotateY(${direction*40}deg)`,offset:.60},
+    {transform:`translateX(${direction*105}%)`}
+   ],timing);
+  });
+  const middle=ribbon.animate([{transform:'scaleX(0)',opacity:0},{transform:'none',opacity:1}],timing);
+  await Promise.allSettled([...wings,middle].map(animation=>animation.finished));
+  button.removeAttribute('aria-busy');
+ }
+
+ if(button.isConnected&&$('book').classList.contains('active')){
+  const dialog=showWishPaper(rows,index,button);
+  if(dialog){dialog.addEventListener('close',restore,{once:true});return;}
+ }
+ restore();
 }
 
 function showWishPaper(rows,index,trigger){
@@ -385,7 +396,7 @@ function showWishPaper(rows,index,trigger){
  actions.append(...(isHung?[complete]:[quick,game,hang]));
  if(!isHung)dialog.append(close,title,palette,stage);
  else dialog.append(close,title);
- const wings=isHung?[element('div','','wish-wing'),element('div','','wish-wing')]:[];
+ const wings=isHung?[wishWing('left'),wishWing('right')]:[];
  const shell=element('div','',isHung?'wish-open-sheet':'wish-edit-sheet');
  if(isHung) shell.append(wings[0],inside,wings[1]);
  else shell.append(inside);
@@ -454,4 +465,5 @@ function showWishPaper(rows,index,trigger){
    [{opacity:0,transform:'scale(.94)'},{opacity:1,transform:'none'}],
    {duration:230,easing:'ease-out'});
  }else setFolded(false);
+ return dialog;
 }

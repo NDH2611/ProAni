@@ -138,13 +138,12 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   position: relative;
   width: 100%;
   aspect-ratio: 1.09;
-  filter: drop-shadow(1px 3px 3px #4b27454d);
+  mask: var(--wish-heart-mask) center / 100% 100% no-repeat;
 }
 .wish-heart::before, .wish-heart::after {
   content: '';
   position: absolute;
   inset: 0;
-  clip-path: polygon(50% 15%,35% 3%,19% 2%,7% 12%,2% 29%,8% 50%,50% 97%,92% 50%,98% 29%,93% 12%,81% 2%,65% 3%);
   background: linear-gradient(90deg, transparent 49.3%, #542b473b 50%, #fff4 51%, transparent 52%),
     linear-gradient(145deg,#fff5, transparent 46%,#6b2c4938 95%),var(--wish-color);
 }
@@ -233,38 +232,49 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
 .wish-fold-hint { min-height: 2.5em; margin: 3px 0 8px; }
 .wish-open-sheet {
   display: grid;
-  grid-template-columns: minmax(0,1fr) minmax(0,3fr) minmax(0,1fr);
+  grid-template-columns: minmax(0,1fr) minmax(0,2.45fr) minmax(0,1fr);
   align-items: center;
+  container-type: inline-size;
   width: min(100%,560px);
   margin: 16px auto;
 }
 .wish-open-sheet .wish-inside {
   margin: 0;
-  background: color-mix(in srgb, var(--wish-color) 30%, #fffaf1);
-  border-color: color-mix(in srgb,var(--wish-color) 77%,#75435b);
-  border-inline: 0;
+  background: linear-gradient(90deg,#70404e29,transparent 8% 92%,#70404e29),
+    color-mix(in srgb,var(--wish-color) 34%,#fffaf1);
+  border: 1px solid color-mix(in srgb,var(--wish-color) 80%,#75435b);
+  box-shadow: none;
 }
-#book .wish-open-sheet .photo-box {
-  height: clamp(95px,20dvh,158px);
-}
+.wish-open-sheet .wish-attachment { padding: clamp(4px,1.4cqw,8px); }
+#book .wish-open-sheet .photo-box { height: clamp(52px,21cqw,118px); }
 #book .wish-open-sheet .photo-box:not(.has-image) {
-  height: 44px;
+  height: 39px;
   background: transparent;
   border-color: transparent;
 }
-#book .wish-open-sheet textarea { min-height: 76px; }
+#book .wish-open-sheet textarea {
+  height: clamp(46px,12cqw,70px);
+  min-height: 0;
+  padding: 6px 9px;
+}
 .wish-wing {
-  width: 100%;
-  aspect-ratio: .60;
-  clip-path: polygon(0 23%,24% 7%,57% 3%,100% 19%,100% 98%,8% 78%);
-  background: linear-gradient(80deg,#fff5,transparent 55%,#53283d57),var(--wish-color);
+  display: block;
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: .545;
 }
-.wish-wing:nth-child(3) {
-  clip-path: polygon(100% 23%,76% 7%,43% 3%,0 19%,0 98%,92% 78%);
-  background: linear-gradient(280deg,#fff5,transparent 55%,#53283d57),var(--wish-color);
+.wish-open-sheet .wish-wing { translate: 0 5%; }
+#book .wish-wing > .wish-heart {
+  position: absolute;
+  top: 0;
+  width: 200%;
+  max-height: none;
+  height: 100%;
 }
-.wish-slot[aria-busy=true] { z-index: 2; }
-.wish-slot[aria-busy=true] > .wish-heart { opacity: 0; }
+.wish-wing-left > .wish-heart { left: 0; }
+.wish-wing-right > .wish-heart { right: 0; }
+.wish-slot[aria-expanded=true] { z-index: 2; }
+.wish-slot[aria-expanded=true] > .wish-heart { opacity: 0; }
 .wish-hinges {
   position: absolute;
   width: 80%;
@@ -273,21 +283,26 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   perspective: 300px;
   pointer-events: none;
 }
-.wish-hinge-left, .wish-hinge-right {
+.wish-hinges .wish-wing {
   position: absolute;
-  inset: 0;
+  top: 0;
+  width: 50%;
+  height: 100%;
 }
-.wish-hinge-left { clip-path: inset(0 50% 0 0); transform-origin: left center; }
-.wish-hinge-right { clip-path: inset(0 0 0 50%); transform-origin: right center; }
-#book .wish-slot .wish-hinges .wish-heart { width: 100%; max-height: none; }
+.wish-hinges .wish-wing-left {
+  left: 0;
+  transform-origin: right center;
+  transform: translateX(-105%);
+}
+.wish-hinges .wish-wing-right {
+  right: 0;
+  transform-origin: left center;
+  transform: translateX(105%);
+}
 .wish-hinge-ribbon {
   position: absolute;
-  inset: 20% -10% 26%;
-  background: linear-gradient(90deg,#53283d50,transparent 28% 72%,#53283d50),var(--wish-color);
-  clip-path: polygon(0 15%,100% 0,100% 83%,0 100%);
-}
-@media (max-width: 540px) {
- .wish-open-sheet { grid-template-columns: minmax(0,1fr) minmax(0,4fr) minmax(0,1fr); }
+  inset: 27% -3% 22%;
+  background: linear-gradient(90deg,#53283d50,transparent 20% 80%,#53283d50),var(--wish-color);
 }
 .wish-dialog[data-phase=open] .wish-paper-stage { display: none; }
 .wish-inside {
