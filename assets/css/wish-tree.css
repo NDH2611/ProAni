@@ -74,7 +74,7 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   height: clamp(254px, 51dvh - 40px, 500px);
   padding: 6px 0 12px;
   transform-origin: 50% 0;
-  animation: wish-breeze 23s ease-in-out infinite;
+  animation: wish-breeze 14s ease-in-out infinite;
   animation-delay: var(--sway-delay);
 }
 .wish-string::before, .wish-string::after {
@@ -99,12 +99,12 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   background: linear-gradient(90deg,#9f9aa9,#f1eef6,#a5a0ad);
 }
 @keyframes wish-breeze {
-  0%, 31%, 79%, 100% { rotate: 0deg; }
-  39% { rotate: var(--sway-angle); }
-  48% { rotate: calc(var(--sway-angle) * -.73); }
-  56% { rotate: calc(var(--sway-angle) * .42); }
-  64% { rotate: calc(var(--sway-angle) * -.23); }
-  71% { rotate: calc(var(--sway-angle) * .09); }
+  0%, 8%, 53%, 100% { rotate: 0deg; }
+  17% { rotate: var(--sway-angle); }
+  25% { rotate: calc(var(--sway-angle) * -.72); }
+  33% { rotate: calc(var(--sway-angle) * .45); }
+  40% { rotate: calc(var(--sway-angle) * -.24); }
+  47% { rotate: calc(var(--sway-angle) * .10); }
 }
 #book .wish-slot {
   position: relative;
@@ -132,17 +132,6 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   filter: drop-shadow(0 0 3px #66133f) drop-shadow(0 0 6px #66133f);
 }
 #book .wish-dialog button::after, #book .wish-slot::after { content: none; }
-#book .wish-slot:not(.hung):hover::after, #book .wish-slot:not(.hung):focus-visible::after {
-  inset: auto;
-  opacity: 1;
-  content: '+';
-  color: #825667;
-  background: #fff7fb;
-  border-radius: 50%;
-  width: 20px;
-  aspect-ratio: 1;
-  line-height: 20px;
-}
 .wish-heart {
   display: block;
   position: relative;
@@ -248,19 +237,11 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -
   font: 16px/1.4 "Times New Roman", Times, serif;
 }
 .wish-inside textarea:read-only { resize: none; }
-.wish-attachment {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 10px;
-}
-.wish-attachment img {
-  display: block;
-  max-width: 100%;
-  max-height: min(34dvh, 260px);
-  object-fit: contain;
-  border-radius: 6px;
+.wish-attachment { padding: 10px; }
+.wish-attachment .photo-box {
+  height: clamp(115px, 30dvh, 290px);
+  border-color: #af86958c;
+  background: #fff8f5;
 }
 #book .wish-button { min-height: 35px; padding: 6px 11px; font-size: 15px; border-radius: 7px; }
 .wish-notice { font-size: 15px; margin: 0 0 8px; }

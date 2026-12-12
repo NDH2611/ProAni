@@ -8,6 +8,44 @@ const ProAniMedia=(()=>{
   const limit=blob.type.startsWith('image/')?50:100;if(blob.size>limit*1048576)throw Object.assign(new Error('File too large'),{status:413});
   return ProAniAuth.uploadMedia(blob);
  }
+ const imageTypes=['image/png','image/jpeg','image/webp'];
+ function isImage(file){return imageTypes.includes(file.type);}
+ function photoField(label,onSelect,onRemove){
+  const wrapper=element('div','','photo-section'),box=element('div','','photo-box');
+  const input=element('input'),image=element('img');
+  input.type='file';input.accept=imageTypes.join(',');
+  image.alt=label;image.decoding='async';
+  const pick=element('button',label,'photo-trigger');
+  pick.type='button';pick.onclick=()=>input.click();
+  const remove=element('button','×','remove-photo');
+  remove.type='button';remove.title='Xóa ảnh';remove.setAttribute('aria-label','Xóa ảnh');
+  remove.onclick=()=>{if(confirm('Xóa ảnh này?'))onRemove();};
+  box.onclick=e=>{if(box.classList.contains('has-image')&&!e.target.closest('button,input'))activate(e);};
+  box.onkeydown=e=>{if(e.target===box&&(e.key==='Enter'||e.key===' ')){e.preventDefault();activate(e);}};
+  input.onchange=()=>{
+   const file=input.files[0];input.value='';
+   if(file)onSelect(file);
+  };
+  wrapper.append(box);box.append(input,image,pick,remove);
+  setSource('');
+  function activate(e){if(e.shiftKey)input.click();else open(image);}
+  function setSource(src){
+   const hasImage=Boolean(src);
+   box.classList.toggle('has-image',hasImage);
+   image.hidden=remove.hidden=!hasImage;
+   pick.textContent=hasImage?'Đổi ảnh':label;
+   if(hasImage){
+    image.src=src;
+    box.tabIndex=0;box.setAttribute('role','button');
+    box.title='Bấm để xem ảnh; Shift + bấm để đổi ảnh';
+    box.setAttribute('aria-label','Xem ảnh chi tiết; Shift + Enter để đổi ảnh');
+   }else{
+    image.removeAttribute('src');box.removeAttribute('tabindex');box.removeAttribute('role');
+    box.removeAttribute('title');box.removeAttribute('aria-label');
+   }
+  }
+  return {wrapper,setSource};
+ }
  // A single moving emitter; particles stay behind and fade like a mouse trail.
  function startSparkleTrail(border){
   const count=64,pool=[];let cursor=0,raf=0,last=0,elapsed=0,credit=0,w=0,h=0,particleScale=1,stopped=false;
@@ -31,24 +69,31 @@ const ProAniMedia=(()=>{
  let viewer=null;
  function open(img){
   if(viewer||!img.naturalWidth)return;
-  const start=img.getBoundingClientRect(),focus=document.activeElement,app=document.getElementById('app');
-  const overlay=document.createElement('div');overlay.className='media-viewer';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','Xem ảnh gốc');
+  const start=img.getBoundingClientRect(),focus=img.closest('.photo-box')||document.activeElement;
+  const overlay=document.createElement('dialog');overlay.className='media-viewer';overlay.setAttribute('aria-label','Xem ảnh gốc');
   const frame=document.createElement('div');frame.className='media-frame';
   const placeholder=document.createComment('photo viewer');img.replaceWith(placeholder);const large=img;
   const close=document.createElement('button');close.type='button';close.textContent='×';close.className='media-close';close.setAttribute('aria-label','Đóng ảnh');
   const border=document.createElement('div');border.className='media-sparkle-border';border.setAttribute('aria-hidden','true');
 
   frame.append(large,border);overlay.append(frame,close);document.body.append(overlay);viewer=overlay;
-  const previousInert=app?.inert;if(app)app.inert=true;
+  overlay.showModal();
   // Explicit dimensions avoid a layout jump while the already-loaded image is decoded.
   const scale=Math.min(innerWidth*.92/img.naturalWidth,innerHeight*.88/img.naturalHeight,1);frame.style.width=`${img.naturalWidth*scale}px`;frame.style.height=`${img.naturalHeight*scale}px`;
   const target=frame.getBoundingClientRect();const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches||document.body.classList.contains('still');let anim;
   let stopTrail=()=>{};
   const reveal=()=>{if(viewer===overlay){frame.classList.add('sparkles-ready');if(!reduced)stopTrail=startSparkleTrail(border);}};
   if(!reduced&&target.width&&target.height&&start.width&&start.height){const dx=start.left+start.width/2-target.left-target.width/2,dy=start.top+start.height/2-target.top-target.height/2;anim=frame.animate([{transform:`translate(${dx}px,${dy}px) scale(${start.width/target.width},${start.height/target.height})`},{transform:'none'}],{duration:650,easing:'cubic-bezier(.2,.8,.2,1)'});anim.onfinish=reveal;}else reveal();
-  function dismiss(){if(viewer!==overlay)return;anim?.cancel();stopTrail();placeholder.replaceWith(large);overlay.remove();viewer=null;if(app)app.inert=previousInert;document.removeEventListener('keydown',key,true);focus?.focus?.();}
-  function key(e){e.stopImmediatePropagation();if(e.key==='Escape'){e.preventDefault();dismiss();}else if(e.key==='Tab'){e.preventDefault();close.focus();}}
-  close.onclick=dismiss;overlay.onclick=e=>{if(e.target===overlay)dismiss();};document.addEventListener('keydown',key,true);close.focus();
+  function dismiss(){
+   if(viewer!==overlay)return;
+   viewer=null;anim?.cancel();stopTrail();placeholder.replaceWith(large);
+   overlay.close();overlay.remove();focus?.focus({preventScroll:true});
+  }
+  close.onclick=dismiss;
+  overlay.onclick=e=>{if(e.target===overlay)dismiss();};
+  overlay.oncancel=e=>{e.preventDefault();dismiss();};
+  close.focus();
+
  }
- return {isRef,upload,warning,open};
+ return {isRef,upload,warning,open,isImage,photoField};
 })();

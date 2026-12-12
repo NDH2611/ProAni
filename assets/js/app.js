@@ -126,15 +126,25 @@ const photoGenerations=new WeakMap();
 function photoVersion(item,key){let m=photoGenerations.get(item);if(!m){m=new Map();photoGenerations.set(item,m);}const v=(m.get(key)||0)+1;m.set(key,v);return v;}
 function photoCurrent(item,key,v){return photoGenerations.get(item)?.get(key)===v;}
 function photo(item,key,label){
- const id=activeId(),wrapper=element('div','','photo-section'),box=element('div','','photo-box');wrapper.append(box);
- const input=document.createElement('input');input.type='file';input.accept='image/png,image/jpeg,image/webp';box.append(input);
- const pick=element('button',item[key]?'Đổi ảnh':label,'photo-trigger');pick.type='button';pick.onclick=e=>{e.stopPropagation();input.click();};
- if(item[key]){const img=document.createElement('img');img.decoding='async';img.src=item[key];img.alt=label;box.append(img);box.classList.add('has-image');box.tabIndex=0;box.setAttribute('role','button');box.setAttribute('aria-label','Xem ảnh chi tiết');box.onclick=e=>{if(!e.target.closest('button,input'))ProAniMedia.open(img);};box.onkeydown=e=>{if(e.target===box&&(e.key==='Enter'||e.key===' ')){e.preventDefault();ProAniMedia.open(img);}};
- const remove=element('button','×','remove-photo');remove.type='button';remove.title='Xóa ảnh';remove.setAttribute('aria-label','Xóa ảnh');remove.onclick=e=>{e.stopPropagation();if(!confirm('Xóa ảnh này?'))return;photoVersion(item,key);delete item[key];renderBook();changed(id);};box.append(remove);
- // Keep the original compact controls. Click opens viewer; Shift+click replaces image.
- box.title='Bấm để xem ảnh; Shift + bấm để đổi ảnh';box.onclick=e=>{if(e.target.closest('button,input'))return;if(e.shiftKey)input.click();else ProAniMedia.open(img);};box.onkeydown=e=>{if(e.target===box&&(e.key==='Enter'||e.key===' ')){e.preventDefault();if(e.shiftKey)input.click();else ProAniMedia.open(img);}};box.setAttribute('aria-label','Xem ảnh chi tiết; Shift + Enter để đổi ảnh');
- }else box.append(pick);
- input.onchange=async()=>{const f=input.files[0];if(!f)return;const version=photoVersion(item,key);pendingPhotos++;status('Đang tải ảnh gốc…',id);try{if(!['image/png','image/jpeg','image/webp'].includes(f.type))throw Object.assign(new Error('Invalid image'),{status:415});const url=await ProAniMedia.upload(f);if(!photoCurrent(item,key,version))return;item[key]=url;if(box.isConnected)renderBook();changed(id);}catch(e){if(photoCurrent(item,key,version)){const msg=ProAniMedia.warning(e);status(msg,id);alert(msg);}}finally{pendingPhotos--;input.value='';}};return wrapper;
+ const id=activeId();
+ const {wrapper,setSource}=ProAniMedia.photoField(label,async file=>{
+  const version=photoVersion(item,key);
+  pendingPhotos++;status('Đang tải ảnh gốc…',id);
+  try{
+   if(!ProAniMedia.isImage(file))throw Object.assign(new Error('Invalid image'),{status:415});
+   const url=await ProAniMedia.upload(file);
+   if(!photoCurrent(item,key,version))return;
+   item[key]=url;
+   if(wrapper.isConnected)renderBook();
+   changed(id);
+  }catch(e){
+   if(photoCurrent(item,key,version)){const msg=ProAniMedia.warning(e);status(msg,id);alert(msg);}
+  }finally{pendingPhotos--;}
+ },()=>{
+  photoVersion(item,key);delete item[key];renderBook();changed(id);
+ });
+ setSource(item[key]);
+ return wrapper;
 }
 function renderBook(){
  releaseAudio();
@@ -142,7 +152,7 @@ function renderBook(){
  const wishes=entry.layout==='wishes';
  document.body.dataset.book=entry.layout;
  $('bookTitle').textContent=entry.name;
- $('pageCount').textContent=wishes?`${items.filter(wish=>wish.color).length} / ${items.length} trái tim`:`${page+1} / ${items.length}`;
+ $('pageCount').textContent=wishes?`${items.filter(wish=>wish.color).length} / ${items.length} điều ước`:`${page+1} / ${items.length}`;
  $('addPage').textContent=entry.addLabel;
  $('addPage').disabled=false;
  $('deletePage').disabled=items.length<=1;

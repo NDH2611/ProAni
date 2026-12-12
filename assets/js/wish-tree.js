@@ -35,25 +35,31 @@ function renderWishTree(rows,mount){
  let firstVacancy;
  for(let cord=0;cord<WISH_CORDS;cord++){
   const string=element('div','','wish-string');
-  string.style.setProperty('--sway-delay',`${(cord*.15).toFixed(2)}s`);
-  string.style.setProperty('--sway-angle',`${1.2+(cord%4)*.36}deg`);
+  string.style.setProperty('--sway-delay',`${(cord*.11).toFixed(2)}s`);
+  string.style.setProperty('--sway-angle',`${2.6+(cord%4)*.25}deg`);
   for(let slot=0;slot<WISH_SLOTS;slot++){
    const index=cord*WISH_SLOTS+slot;
-   const wish=rows[index],hung=Boolean(wish.color);
-   const button=wishButton('',()=>showWishPaper(rows,index,button),`wish-slot${hung?' hung':''}`);
-   button.dataset.slot=index;
-   button.setAttribute('aria-label',`${hung?'Xem trái tim':'Lấy giấy'} · Dây ${cord+1}, ô ${slot+1}`);
-   if(hung){
+   const wish=rows[index];
+   if(wish.color){
+    const button=wishButton('',()=>showWishPaper(rows,index,button),'wish-slot hung');
+    button.dataset.slot=index;
+    button.setAttribute('aria-label',`Xem điều ước · Dây ${cord+1}, ô ${slot+1}`);
     button.append(wishHeart());
     button.style.setProperty('--wish-color',wishColor(wish.color));
-   }else firstVacancy??=button;
-   string.append(button);
+    string.append(button);
+   }else{
+    firstVacancy??=index;
+    const empty=element('span','','wish-slot');
+    empty.dataset.slot=index;
+    empty.setAttribute('aria-hidden','true');
+    string.append(empty);
+   }
   }
   strings.append(string);
  }
 
- $('addPage').disabled=!firstVacancy;
- $('addPage').onclick=()=>firstVacancy?.click();
+ $('addPage').disabled=firstVacancy===undefined;
+ $('addPage').onclick=()=>{if(firstVacancy!==undefined)showWishPaper(rows,firstVacancy,$('addPage'));};
  return board;
 }
 
@@ -65,7 +71,7 @@ function showWishPaper(rows,index,trigger){
  const draft={...original,color:original.color||WISH_COLORS[0][0]};
  const dialog=element('dialog','','wish-dialog');
  dialog.setAttribute('aria-labelledby','wishPaperTitle');
- const title=element('h2','Trái tim ước nguyện');
+ const title=element('h2','Điều ước');
  title.id='wishPaperTitle';
  const close=wishButton('×',()=>dialog.close(),'wish-close');
  close.setAttribute('aria-label','Đóng');
@@ -94,32 +100,27 @@ function showWishPaper(rows,index,trigger){
  note.maxLength=Math.max(3002,originalNote.length);
  note.value=originalNote;
  const attachment=element('div','','wish-attachment');
- const image=element('img');
- image.alt='Ảnh ước nguyện';
- const input=element('input');
- input.type='file';
- input.accept='image/png,image/jpeg,image/webp';
- input.hidden=true;
- const photoActions=element('div','','wish-actions');
- const pick=wishButton('Thêm ảnh',()=>input.click());
- const clearImage=wishButton('Bỏ ảnh',()=>{delete draft.original;updateImage();});
  const notice=element('p','','wish-notice');
  notice.setAttribute('role','status');
  let imageUrl='';
- input.addEventListener('change',()=>{
-  const file=input.files[0];
-  if(!file)return;
-  input.value='';
-  if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10*1024*1024){
-   notice.textContent='Chọn ảnh PNG, JPG hoặc WebP dưới 10 MB.';
+ const photo=ProAniMedia.photoField('Thêm ảnh',file=>{
+  if(!ProAniMedia.isImage(file)||!file.size||file.size>10*1024*1024){
+   notice.textContent='Chọn ảnh PNG, JPG hoặc WebP có dung lượng tối đa 10 MB.';
    return;
   }
   draft.original=file;
   notice.textContent='';
+  updateImage();
   startEditing();
+  focusPhoto();
+ },()=>{
+  delete draft.original;
+  notice.textContent='';
+  updateImage();
+  startEditing();
+  focusPhoto();
  });
- photoActions.append(pick,clearImage);
- attachment.append(image,photoActions,input);
+ attachment.append(photo.wrapper);
  inside.append(attachment,note);
 
  const actions=element('div','','wish-actions');
@@ -141,7 +142,7 @@ function showWishPaper(rows,index,trigger){
    {duration:430,easing:'cubic-bezier(.2,.8,.25,1)'});
   note.focus({preventScroll:true});
  });
- const remove=wishButton('Bỏ trái tim',()=>{
+ const remove=wishButton('Bỏ điều ước',()=>{
   Object.assign(original,newWish());
   delete original.original;
   commitWish('remove');
@@ -179,11 +180,10 @@ function showWishPaper(rows,index,trigger){
  function updateImage(){
   if(imageUrl)URL.revokeObjectURL(imageUrl);
   imageUrl=draft.original instanceof Blob?URL.createObjectURL(draft.original):'';
-  image.hidden=!draft.original;
-  if(draft.original)image.src=imageUrl||draft.original;
-  else image.removeAttribute('src');
-  pick.textContent=draft.original?'Đổi ảnh':'Thêm ảnh';
-  clearImage.hidden=!editing||!draft.original;
+  photo.setSource(imageUrl||draft.original);
+ }
+ function focusPhoto(){
+  attachment.querySelector('.photo-box.has-image, .photo-trigger')?.focus({preventScroll:true});
  }
  function updatePhase(){
   dialog.dataset.phase=phase;
@@ -196,7 +196,6 @@ function showWishPaper(rows,index,trigger){
   detach.hidden=editing||!original.color;
   remove.hidden=!editing||!original.color;
   hang.hidden=!editing||phase!=='folded';
-  updateImage();
  }
  function animateOpening(){
   if(!motionAllowed()||!inside.animate)return;
@@ -217,7 +216,7 @@ function showWishPaper(rows,index,trigger){
   changed();
   renderBook();
   const target=$('wishBoard').querySelector(`[data-slot="${index}"]`);
-  target?.focus({preventScroll:true});
+  (effect==='hang'?target:$('addPage'))?.focus({preventScroll:true});
   if(!target||!motionAllowed()||!target.animate)return;
   if(effect==='hang'){
    target.animate(
@@ -240,6 +239,7 @@ function showWishPaper(rows,index,trigger){
   if(trigger.isConnected)trigger.focus();
  });
  updateColor();
+ updateImage();
  updatePhase();
  dialog.showModal();
  if(original.color)animateOpening();
