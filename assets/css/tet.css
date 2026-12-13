@@ -287,6 +287,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 }
 .tet-history :is(th,td) { padding: 10px 5px; border-bottom: 1px solid #bb85485e; }
 .tet-history td:last-child { white-space: nowrap; }
+.tet-history-name { display: block; margin-top: 4px; }
 .tet-history-envelope {
   display: inline-block;
   position: relative;

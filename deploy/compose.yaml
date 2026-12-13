@@ -14,6 +14,7 @@ services:
       - ../database/003_books.sql:/docker-entrypoint-initdb.d/003.sql:ro
       - ../database/004_page_revisions.sql:/docker-entrypoint-initdb.d/004.sql:ro
       - ../database/005_tet.sql:/docker-entrypoint-initdb.d/005.sql:ro
+      - ../database/006_tet_countdown.sql:/docker-entrypoint-initdb.d/006.sql:ro
     healthcheck:
       test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
       interval: 10s

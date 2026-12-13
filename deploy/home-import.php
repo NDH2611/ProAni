@@ -18,9 +18,10 @@ try{
  foreach($columns as $table=>$cols){$normalize($data[$table],$cols);if($table==='users'){$sql='INSERT INTO users ('.implode(',',$cols).') VALUES (?,?,?,?)';$s=$db->prepare($sql);foreach($data[$table] as $r)$s->execute(array_map(fn($c)=>$r[$c],$cols));}else{$rest=array_slice($cols,1);$s=$db->prepare('UPDATE shared_books SET '.implode(',',array_map(fn($c)=>$c.'=?',$rest)).' WHERE book_id=?');foreach($data[$table] as $r)$s->execute([...array_map(fn($c)=>$r[$c],$rest),$r['book_id']]);}
  if($normalize($db->query('SELECT '.implode(',',$cols).' FROM '.$table)->fetchAll(),$cols)!==$normalize($data[$table],$cols))throw new RuntimeException('Row mismatch');}
  if(array_key_exists('tet_draws',$data)){
-  $fields=['user_id','shuffle_count','revision','envelopes','claim_mode','amount'];
+  $fields=['user_id','shuffle_count','revision','envelopes','claim_mode','amount','countdown_only'];
   $rows=$data['tet_draws'];
   if(!is_array($rows)||!array_is_list($rows)||count($rows)>2)throw new RuntimeException('Invalid Tet seed');
+  $rows=array_map(static fn(array $row):array=>$row+['countdown_only'=>0],$rows);
   $expected=$normalize($rows,$fields);
   $insert=$db->prepare('INSERT INTO tet_draws ('.implode(',',$fields).') VALUES (?,?,?,?,?,?)');
   foreach($rows as $row)$insert->execute(array_map(fn($field)=>$row[$field],$fields));

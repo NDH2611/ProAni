@@ -9,11 +9,28 @@ function tetActionHandler(): never {
     session_write_close();
     $request = authJson();
     $action = $request['action'] ?? null;
-    $seconds = tetSecondsUntilOpen();
-    if ($action === 'schedule') {
-        $award = database()->prepare('SELECT claim_mode, amount FROM tet_draws WHERE user_id=? AND amount IS NOT NULL');
-        $award->execute([$uid]);
-        successResponse(tetSchedule($award->fetch() ?: null, (int)(microtime(true)*1000)));
+    if (in_array($action, ['schedule', 'countdown', 'history'], true)) {
+        $pdo = database();
+        if ($action === 'countdown') {
+            $update = $pdo->prepare('UPDATE tet_draws SET countdown_only=1 WHERE user_id=? AND amount IS NOT NULL');
+            $update->execute([$uid]);
+        }
+        $awards = $pdo->query(
+            "SELECT d.user_id, u.username, d.claim_mode, d.amount, d.countdown_only
+             FROM tet_draws d JOIN users u ON u.id=d.user_id
+             WHERE d.amount IS NOT NULL AND u.username IN ('hoa', 'huong') ORDER BY u.username"
+        )->fetchAll();
+        $history = tetSharedHistory($awards);
+        if ($action === 'history') successResponse(['history' => $history]);
+        $award = null;
+        foreach ($awards as $row) {
+            if ((int)$row['user_id'] === $uid) {
+                $award = $row;
+                break;
+            }
+        }
+        if ($action === 'countdown' && $award === null) errorResponse('Chưa nhận lì xì.', 409);
+        successResponse(tetSchedule($award, (int)(microtime(true)*1000), $history));
     }
     $revision = $request['revision'] ?? null;
     $slot = $request['slot'] ?? null;
@@ -22,7 +39,7 @@ function tetActionHandler(): never {
         || ($action === 'draw' && (!is_int($slot) || $slot < 0 || $slot > 8))) {
         errorResponse('Invalid Tet action', 400);
     }
-    if ($seconds > 0) {
+    if (tetSecondsUntilOpen() > 0) {
         errorResponse('Lì xì sẽ mở vào giao thừa.', 403);
     }
 

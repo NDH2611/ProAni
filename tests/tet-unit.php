@@ -22,17 +22,28 @@ foreach ($dates as $year => $date) {
     check(TetCalendar::newYear($year) === strtotime("$year-$date 00:00:00 +0700"), "Vietnamese Tết $year");
 }
 check(tetSecondsUntilOpen($opens - 1) === 1 && tetSecondsUntilOpen($opens) === 0,'Opening uses midnight in Viet Nam');
-$schedule = tetSchedule(['claim_mode'=>'draw','amount'=>'599000'], ($opens + 1) * 1000);
+$sharedHistory = tetSharedHistory([
+    ['username'=>'hoa','amount'=>'599000'],
+    ['username'=>'huong','amount'=>'250000'],
+    ['username'=>'other','amount'=>'7000'],
+]);
+$schedule = tetSchedule(['claim_mode'=>'draw','amount'=>'599000','countdown_only'=>1], ($opens + 1) * 1000, $sharedHistory);
 check($schedule['opensAt'] === $opens * 1000 && $schedule['nextOpensAt'] === $nextOpens * 1000,'Both dates are fixed across restarts');
 check($schedule['serverNow'] === ($opens + 1) * 1000 && $schedule['claim'] === ['mode'=>'draw','amount'=>599000],'Schedule returns only the saved award');
 check($schedule['countdownStartsAt'] === strtotime('2026-12-12 17:00:00 UTC') * 1000,'Sand uses a fixed start across server restarts');
 check(tetSchedule(null, $opens * 1000 - 1)['history'] === [], 'Unclaimed countdown starts with empty award history');
-check($schedule['history'] === [['year'=>2027,'amount'=>599000]], 'Award history uses the saved amount and original event year');
+check($schedule['countdownOnly'], 'Countdown preference survives loading a saved award');
+check(!tetSchedule(['claim_mode'=>'fixed','amount'=>'250000'], $opens * 1000)['countdownOnly'], 'Existing claims keep their result until the user chooses countdown');
+check(!$schedule['history'] || !array_key_exists('user_id', $schedule['history'][0]), 'Shared history exposes no account IDs');
+check($schedule['history'] === [
+    ['year'=>2027,'name'=>'Hòa','amount'=>599000],
+    ['year'=>2027,'name'=>'Hương','amount'=>250000],
+], 'Both awarded accounts appear under the original event year');
 $award = ['claim_mode'=>'draw','amount'=>'599000'];
 foreach ([2028, 2029, 2030, 2033, 2034, 2045, 2053] as $year) {
     $change = TetCalendar::newYear($year) * 1000;
-    $before = tetSchedule($award, $change - 1);
-    $after = tetSchedule($award, $change);
+    $before = tetSchedule($award, $change - 1, $sharedHistory);
+    $after = tetSchedule($award, $change, $sharedHistory);
     check($before['nextYear'] === $year && $before['nextOpensAt'] === $change, "Counts down through the final millisecond of $year");
     check($after['nextYear'] === $year + 1 && $after['nextCountdownStartsAt'] === $change, "Switches at midnight in $year");
     check($after['opensAt'] === $opens * 1000 && $after['claim'] === $before['claim'], "Countdown rollover preserves the award in $year");

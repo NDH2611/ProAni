@@ -18,6 +18,7 @@ const Tet = (() => {
  const nextYear = find('.tet-next-year');
  const historyDialog = find('.tet-history');
  const historyRows = find('.tet-history-rows');
+ const historyStatus = find('.tet-history-status');
  const canvas = find('.tet-sky');
  const starsCanvas = find('.tet-stars');
  const letterCanvas = find('.tet-letter-sky');
@@ -27,6 +28,7 @@ const Tet = (() => {
  const envelopes = [];
  let state, phase, busy, timer, session = 0, sky, viewingNextYear = false;
  let awards = [];
+ let pendingCountdown = false;
  let flights = [];
  let confetti = [];
 
@@ -124,9 +126,11 @@ const Tet = (() => {
   setStatus('Đang tải đồng hồ…');
   switchTo('loading');
   try {
-   const {countdownStartsAt, opensAt, nextCountdownStartsAt, nextOpensAt, serverNow, claim, history} =
-    await ProAniAuth.tetAction({action:'schedule'});
+   const {countdownStartsAt, opensAt, nextCountdownStartsAt, nextOpensAt, serverNow, claim, history, countdownOnly} =
+    await ProAniAuth.tetAction({action:pendingCountdown?'countdown':'schedule'});
    if (current !== session || viewingNextYear !== next) return;
+   pendingCountdown = false;
+   next = viewingNextYear = next || countdownOnly;
    setStatus();
    awards = history;
    if (claim) state = {claim};
@@ -400,6 +404,10 @@ const Tet = (() => {
    if (current !== session) return;
    if (response.claim) {
     state = response;
+    if (!response.applied) {
+     await schedule();
+     return;
+    }
     const jackpot = state.claim.amount === 599000;
     if (response.openedOthers) {
      await revealOtherEnvelopes(response.openedOthers, slot, current);
@@ -436,11 +444,12 @@ const Tet = (() => {
  collect.onclick = () => { switchTo('loading'); run('enter'); };
  nextYear.onclick = () => {
   sealSentence.hidden = true;
+  pendingCountdown = true;
   schedule(true);
  };
- find('.tet-history-open').onclick = () => {
+ function renderHistory() {
   historyRows.replaceChildren();
-  for (const {year, amount} of awards) {
+  for (const {year, name, amount} of awards) {
    const row = historyRows.insertRow();
    row.insertCell().textContent = year;
    const icon = document.createElement('span');
@@ -448,7 +457,10 @@ const Tet = (() => {
    icon.dataset.golden = String(amount === 599000);
    icon.setAttribute('role','img');
    icon.setAttribute('aria-label', amount === 599000 ? 'Lì xì vàng' : 'Lì xì đỏ');
-   row.insertCell().append(icon);
+   const recipient = document.createElement('span');
+   recipient.className = 'tet-history-name';
+   recipient.textContent = name;
+   row.insertCell().append(icon, recipient);
    row.insertCell().textContent = money.format(amount) + ' vnđ';
   }
   if (!awards.length) {
@@ -456,7 +468,20 @@ const Tet = (() => {
    empty.colSpan = 3;
    empty.textContent = 'Chưa nhận lì xì.';
   }
+ }
+ find('.tet-history-open').onclick = async () => {
+  const current = session;
+  historyStatus.hidden = true;
+  renderHistory();
   historyDialog.showModal();
+  try {
+   const {history} = await ProAniAuth.tetAction({action:'history'});
+   if (current !== session) return;
+   awards = history;
+   renderHistory();
+  } catch (error) {
+   if (current === session && historyDialog.open) historyStatus.hidden = false;
+  }
  };
  find('.tet-random').onclick = async () => {
   switchTo('play');
@@ -486,6 +511,7 @@ const Tet = (() => {
    ++session;
    state = null;
    awards = [];
+   pendingCountdown = false;
    phase = 'loading';
    sealSentence.hidden = true;
    envelopes.forEach((button, slot) => {

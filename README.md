@@ -26,6 +26,7 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.6.8 | Hai tài khoản xem chung lịch sử lì xì và lưu riêng lựa chọn quay lại countdown. | [Ghi chú v1.0.6.8](docs/releases/v1.0.6.8.md) |
 | v1.0.6.7 | Đồng hồ chỉ hiện thời gian và mở lịch sử lì xì ngay tại màn countdown. | [Ghi chú v1.0.6.7](docs/releases/v1.0.6.7.md) |
 | v1.0.6.6 | Countdown Tết tự tính mùng 1 và chuyển sang năm kế tiếp khi đến giao thừa. | [Ghi chú v1.0.6.6](docs/releases/v1.0.6.6.md) |
 | v1.0.6.5 | Chừa khoảng trống giữa hàng phong ấn và nắp lì xì khi mở. | [Ghi chú v1.0.6.5](docs/releases/v1.0.6.5.md) |

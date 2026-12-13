@@ -13,7 +13,19 @@ function tetSecondsUntilOpen(?int $now = null): int {
     return max(0, TetCalendar::newYear(TET_FIRST_AWARD_YEAR) - ($now ?? time()));
 }
 
-function tetSchedule(?array $award, int $nowMs): array {
+function tetSharedHistory(array $awards): array {
+    $names = ['hoa' => 'Hòa', 'huong' => 'Hương'];
+    $history = [];
+    foreach ($awards as $award) {
+        $name = $names[$award['username']] ?? null;
+        if ($name !== null && $award['amount'] !== null) {
+            $history[] = ['year' => TET_FIRST_AWARD_YEAR, 'name' => $name, 'amount' => (int)$award['amount']];
+        }
+    }
+    return $history;
+}
+
+function tetSchedule(?array $award, int $nowMs, array $history = []): array {
     $now = intdiv($nowMs, 1000);
     $opensAt = TetCalendar::newYear(TET_FIRST_AWARD_YEAR);
     $nextYear = (int) gmdate('Y', $now + 7 * 3600);
@@ -30,7 +42,8 @@ function tetSchedule(?array $award, int $nowMs): array {
         'nextOpensAt' => TetCalendar::newYear($nextYear) * 1000,
         'nextYear' => $nextYear,
         'claim' => $claim,
-        'history' => $claim ? [['year' => TET_FIRST_AWARD_YEAR, 'amount' => $claim['amount']]] : [],
+        'countdownOnly' => $claim !== null && (int)($award['countdown_only'] ?? 0) === 1,
+        'history' => $history,
     ];
 }
 
