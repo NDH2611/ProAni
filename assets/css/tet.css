@@ -1,16 +1,23 @@
 body[data-screen=tet] { background: #070b23; }
 body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 #tet.screen.active {
+  --tet-stage-top: clamp(120px, 22vh, 220px);
+  --tet-seal-row-width: min(calc(100vw - 20px), 570px, 78vh);
+  --tet-seal-row-gap: clamp(2px, .7vw, 8px);
+  --tet-seal-diameter: calc((var(--tet-seal-row-width) - 8 * var(--tet-seal-row-gap)) / 9);
   position: relative;
   display: grid;
   justify-items: center;
   align-items: start;
   min-height: 100dvh;
-  padding: clamp(120px, 22vh, 220px) 14px 72px;
+  padding: var(--tet-stage-top) 14px 72px;
   overflow: clip;
   color: #fff0d2;
   background: radial-gradient(ellipse at 50% 96%,#32153c 0, transparent 57%),
     radial-gradient(ellipse at 46% 19%,#16254e 0, transparent 59%),#070b23;
+}
+#tet.screen.active:has(> .tet-seal-sentence:not([hidden])):has(.tet-panel[data-phase=reveal]) {
+  padding-top: max(var(--tet-stage-top), calc(var(--tet-seal-row-top, 145px) + var(--tet-seal-diameter) + 54px));
 }
 .tet-stars,.tet-sky,.tet-letter-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tet-letter-sky { height: min(25vh, 200px); }
@@ -18,10 +25,10 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
   position: absolute;
   inset: var(--tet-seal-row-top, 145px) 0 auto;
   margin-inline: auto;
-  width: min(calc(100% - 20px), 570px, 78vh);
+  width: var(--tet-seal-row-width);
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: clamp(2px, .7vw, 8px);
+  gap: var(--tet-seal-row-gap);
   z-index: 3;
   pointer-events: none;
 }
@@ -209,6 +216,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 
 .tet-panel[data-phase=reveal] > :is(.tet-status, .tet-secret),
 .tet-panel[data-phase=reveal] .tet-actions { visibility: hidden; }
+#tet:has(> .tet-seal-sentence:not([hidden])) .tet-panel[data-phase=reveal] > .tet-status { display: none; }
 .tet-result { padding-top: clamp(62px, 11vh, 118px); }
 .tet-reveal { width: min(100%,210px); margin: 32px auto 14px; }
 .tet-reveal .tet-paper { max-width: none; }
