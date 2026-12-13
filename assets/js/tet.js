@@ -54,7 +54,8 @@ const Tet = (() => {
   modes.hidden = phase !== 'modes';
   play.hidden = phase !== 'play' && phase !== 'reveal';
   find('.tet-actions').hidden = phase === 'reveal';
-  result.hidden = phase !== 'result';
+  result.hidden = phase !== 'result' && phase !== 'center';
+  result.dataset.centered = String(phase === 'center');
   retry.hidden = phase !== 'error';
   const locked = busy || !state;
   modes.querySelectorAll('button').forEach(button => { button.disabled = locked; });
@@ -110,17 +111,23 @@ const Tet = (() => {
    const x = side * (35 + Math.random() * spread);
    const y = lift * (.48 + Math.random() * .52);
    const turn = side * (140 + Math.random() * 480);
-   const animation = piece.animate([
-    {transform:`translate3d(${side*18}px,0,0) rotate(0deg)`,opacity:1},
-    {transform:`translate3d(${x*.58}px,${-y}px,0) rotate(${turn}deg)`,opacity:1,offset:.45,easing:'ease-in'},
-    {transform:`translate3d(${x}px,${-y*.26}px,0) rotate(${turn*1.6}deg)`,opacity:0}
-   ],{duration:1800+Math.random()*460,delay:index%7*24,fill:'both'});
+   const apex = .45 + Math.random() * .08;
+   const frames = Array.from({length:25}, (_, step) => {
+    const offset = step / 24;
+    const time = offset / apex;
+    // The derivative of this parabola is zero at its apex.
+    const vertical = -y * (2*time-time*time);
+    const horizontal = side*18 + x*(1-Math.exp(-2.2*offset));
+    return {offset, transform:`translate3d(${horizontal}px,${vertical}px,0) rotate(${turn*offset}deg)`,
+     opacity:Math.min(1,(1-offset)/.22)};
+   });
+   const animation = piece.animate(frames,{duration:1800+Math.random()*460,delay:index%7*24,fill:'both'});
    animation.finished.then(()=>piece.remove(),()=>piece.remove());
    return animation;
   });
  }
 
- async function revealOtherEnvelopes(values, slot, current, jackpot) {
+ async function revealOtherEnvelopes(values, slot, current) {
   switchTo('reveal');
   setStatus('Đang mở tám bao còn lại…');
   envelopes[slot].dataset.selected = 'true';
@@ -134,10 +141,49 @@ const Tet = (() => {
    button.dataset.opened = 'true';
   }
   await new Promise(resolve => setTimeout(resolve, 850));
-  if (current === session && jackpot) {
-   envelopes[slot].dataset.golden = 'true';
-   setStatus('Trúng Secret!');
-   await new Promise(resolve => setTimeout(resolve, 950));
+ }
+
+ async function centerChosenEnvelope(slot, jackpot, current) {
+  const from = envelopes[slot].firstElementChild.getBoundingClientRect();
+  const paper = rewardPaper.firstElementChild;
+  result.dataset.opening = 'false';
+  result.dataset.golden = 'false';
+  switchTo('center');
+  setStatus('');
+  if (motionAllowed() && paper.animate) {
+   const to = paper.getBoundingClientRect();
+   const x = from.left + from.width/2 - to.left - to.width/2;
+   const y = from.top + from.height/2 - to.top - to.height/2;
+   const move = paper.animate([
+    {transform:`translate3d(${x}px,${y}px,0) scale(${from.width/to.width})`},
+    {transform:'none'}
+   ],{duration:540,easing:'cubic-bezier(.23,.72,.26,1)'});
+   flights = [move];
+   await move.finished.catch(()=>{});
+   if (current !== session) return;
+   if (jackpot) {
+    for (let step=1;step<=4;step++) {
+     const distance = step*3;
+     const pulse = paper.animate([
+      {transform:'none',filter:'brightness(1)'},
+      {transform:`translateX(-${distance}px) rotate(-${step*1.3}deg)`,filter:'brightness(1.26)'},
+      {transform:`translateX(${distance}px) rotate(${step*1.3}deg)`,filter:`brightness(${1.24+step*.14}) drop-shadow(0 0 ${step*4}px #ffd56b)`},
+      {transform:`translateX(-${distance*.6}px)`,filter:'brightness(1.1)'},
+      {transform:'none',filter:'brightness(1)'}
+     ],{duration:330});
+     flights = [pulse];
+     await new Promise(resolve => setTimeout(resolve, 83));
+     if (current !== session) return;
+     result.dataset.golden = 'true';
+     await new Promise(resolve => setTimeout(resolve, 165));
+     if (current !== session) return;
+     result.dataset.golden = 'false';
+     await pulse.finished.catch(()=>{});
+     if (current !== session) return;
+    }
+   }
+  } else {
+   await new Promise(resolve => setTimeout(resolve, 300));
   }
  }
 
@@ -157,7 +203,9 @@ const Tet = (() => {
     state = response;
     const jackpot = state.claim.amount === 599000;
     if (response.openedOthers) {
-     await revealOtherEnvelopes(response.openedOthers, slot, current, jackpot);
+     await revealOtherEnvelopes(response.openedOthers, slot, current);
+     if (current !== session) return;
+     await centerChosenEnvelope(slot, jackpot, current);
      if (current !== session) return;
     }
     const amount = find('.tet-amount');
@@ -226,6 +274,7 @@ const Tet = (() => {
    });
    busy = false;
    stopSky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed);
+   refreshTetConstellations();
    run('enter');
   },
   leave() {
@@ -263,7 +312,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
  const sprites = new Map();
  const maxShellSparks = 510;
  let shellSparks = 0;
- let width, height, letterHeight, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, meteorAt = 2200;
+ let width, height, letterHeight, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, nextSide = 750, side = 0, meteorAt = 2200;
  let meteor;
 
  function dot(color) {
@@ -316,6 +365,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   shellSparks=0;
   nextShow=tick;
   nextLow=tick+1050;
+  nextSide=tick+750;
   const scale=Math.min(1,Math.sqrt(1050000/Math.max(1,width*height)));
   for(const layer of [canvas,starsCanvas,letterCanvas]){
    layer.width=Math.round(width*scale);
@@ -354,7 +404,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   paintDot(dot(palette[1]),x,y,Math.min(size*.62,66),.8);
  }
 
- function launch(kind,fx,fy,size,delay=0,palette=pick(palettes)){
+ function launch(kind,fx,fy,size,delay=0,palette=pick(palettes),sideBurst=false){
   let x=width*fx, y=height*fy;
   const layerCount=Math.floor(between(2,6));
   const layers=Array.from({length:layerCount},(_,i)=>{
@@ -364,7 +414,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   if(kind!=='text'){
    // Reserve enough particles before liftoff so a rocket always bursts on arrival.
    const count=layers.reduce((total,[amount])=>total+amount,0);
-   if(shellSparks+count>maxShellSparks)return false;
+   const limit=sideBurst?maxShellSparks:maxShellSparks-105;
+   if(shellSparks+count>limit)return false;
    shellSparks+=count;
    size=Math.min(size,(width-24)/2,(height-shellFall-24)/2);
    const margin=size+12;
@@ -416,6 +467,12 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
    const fired=launch(pick(shells),between(.35,.65),between(.65,.79),Math.min(width*.155,190));
    nextLow=tick+(fired?between(880,1300):220);
   }
+  if(tick>=nextSide){
+   const fx=side%2===0?between(.10,.19):between(.81,.90);
+   const fired=launch(pick(shells),fx,between(.39,.79),Math.min(width*.085,110),0,pick(palettes),true);
+   if(fired)side++;
+   nextSide=tick+(fired?between(1050,1590):230);
+  }
   if(tick>=meteorAt){
    meteor={x:width*between(.5,.9),y:height*between(.07,.20),age:0};
    meteorAt=tick+between(5400,9000);
@@ -457,4 +514,40 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
  window.addEventListener('resize',resize);
  raf=requestAnimationFrame(draw);
  return ()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);};
+}
+
+function refreshTetConstellations() {
+ const views = [
+  ['sagittarius',
+   [[48,24],[80,49],[96,51],[111,32],[115,91],[145,96],[171,85],[192,25],[188,116],
+    [217,127],[216,105],[250,91],[181,153],[203,165],[110,136],[85,111],[44,97],[18,126],
+    [17,145],[38,193],[70,225],[101,205],[111,231]],
+   [[0,1,2,3],[2,4,5,6,7],[6,8,9,10,11],[8,12,13],[5,14,15,4],[15,16,17,18,19,20,21],[20,22]]],
+  ['libra',
+   [[126,28],[178,65],[169,137],[127,170],[127,185],[109,74],[93,86],[74,101]],
+   [[0,1,2,0,5,6,7],[2,3,4]]]
+ ];
+ const ns = 'http://www.w3.org/2000/svg';
+ const sky = document.querySelector('.tet-constellations');
+ for (const [sign, points, links] of views) {
+  const view = sky.querySelector('.tet-' + sign);
+  if (!view.hasChildNodes()) {
+   for (const link of links) {
+    const path = document.createElementNS(ns,'polyline');
+    path.setAttribute('points',link.map(index=>points[index].join(',')).join(' '));
+    path.setAttribute('pathLength','1');
+    view.append(path);
+   }
+   for (const [x,y] of points) {
+    for (const size of [7,2.5]) {
+     const star = document.createElementNS(ns,'circle');
+     star.setAttribute('cx',x);
+     star.setAttribute('cy',y);
+     star.setAttribute('r',size);
+     star.classList.add(size===7?'tet-star-halo':'tet-star-core');
+     view.append(star);
+    }
+   }
+  }
+ }
 }

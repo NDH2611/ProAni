@@ -166,12 +166,46 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
   background: linear-gradient(27deg,#96530d,#ffd979 62%,#ca8d2c);
 }
 [data-golden=true] .tet-flap { background: linear-gradient(#fff1ac,#d7962d); }
-.tet-envelope[data-golden=true] .tet-paper { animation: tet-gold-glow .9s ease-out both; }
-@keyframes tet-gold-glow {
-  from { filter: brightness(1.1); transform: scale(1); }
-  45% { filter: brightness(1.85) drop-shadow(0 0 14px #ffd56b); transform: scale(1.13); }
-  to { filter: brightness(1); transform: scale(1.05); }
+.tet-result[data-centered=true] :is(h2,.tet-amount) { visibility: hidden; }
+.tet-result[data-centered=true] .tet-reveal { animation: none; }
+.tet-result[data-centered=true] .tet-note { visibility: hidden; }
+.tet-result[data-centered=true] .tet-flap { transform: none; z-index: 3; }
+.tet-result[data-centered=true] .tet-seal { opacity: 1; }
+
+.tet-constellations { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.tet-constellation {
+  position: absolute;
+  width: clamp(130px, 21vw, 290px);
+  color: #beceff;
+  opacity: 0;
+  animation: tet-constellation 16s linear infinite;
 }
+.tet-sagittarius { left: 4%; top: 25%; }
+.tet-libra { right: 4%; top: 28%; color: #a5e6ee; animation-delay: 5.5s; }
+.tet-constellation polyline {
+  fill: none; stroke: currentColor; stroke-width: 1.25;
+  stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+  animation: tet-constellation-lines 16s linear infinite;
+}
+.tet-libra polyline { animation-delay: 5.5s; }
+.tet-star-halo { fill: currentColor; opacity: .23; }
+.tet-star-core { fill: #f4faff; }
+body.still .tet-constellations { display: none; }
+@keyframes tet-constellation {
+  0%, 7%, 47%, 100% { opacity: 0; }
+  16%, 32% { opacity: .95; }
+}
+@keyframes tet-constellation-lines {
+  0%, 16% { stroke-dashoffset: 1; }
+  28%, 100% { stroke-dashoffset: 0; }
+}
+@media (max-width:750px) {
+  .tet-constellation { width: clamp(100px, 25vw, 165px); }
+  .tet-sagittarius { left: 1%; top: auto; bottom: 6%; }
+  .tet-libra { right: 0; top: auto; bottom: 9%; }
+}
+
 @keyframes tet-pop { from { transform: scale(.42) rotateX(-34deg) translateY(55px); } }
 @keyframes tet-open { from { transform: rotateX(0); } }
 @keyframes tet-note-rise { from { transform: translateY(0); } }
