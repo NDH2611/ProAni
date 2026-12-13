@@ -20,6 +20,7 @@ const Tet = (() => {
  const canvas = find('.tet-sky');
  const starsCanvas = find('.tet-stars');
  const letterCanvas = find('.tet-letter-sky');
+ const sealSentence = find('.tet-seal-sentence');
  const money = new Intl.NumberFormat('vi-VN');
  const sealWords = ['Trường','Sinh','Bất','Lão','Vạn','Sự','Tất','Thành','Công'];
  const envelopes = [];
@@ -35,18 +36,6 @@ const Tet = (() => {
   word.className = 'tet-seal-word';
   word.textContent = label;
   seal.append(word);
-  for(let i=0;i<15;i++){
-   const spark = document.createElement('i');
-   if(i%4===0)spark.className='tet-dust-star';
-   spark.style.setProperty('--spark-delay', `${i%5*25}ms`);
-   const angle = i/15*Math.PI*2;
-   const radius = 9 + (i%4)*4;
-   spark.style.setProperty('--origin-x', Math.round(Math.cos(angle)*radius)+'px');
-   spark.style.setProperty('--origin-y', Math.round(Math.sin(angle)*radius)+'px');
-   spark.style.setProperty('--spark-x', Math.round(Math.cos(angle)*(radius+13))+'px');
-   spark.style.setProperty('--spark-y', (-55-(i%5)*9)+'px');
-   seal.append(spark);
-  }
   return seal;
  }
 
@@ -81,7 +70,8 @@ const Tet = (() => {
   }
  }
  fillGrid();
- rewardPaper.append(paper(sealWords[0]));
+ const gridSeals = envelopes.map(button=>button.querySelector('.tet-seal'));
+ rewardPaper.append(paper());
  function setStatus(message = '') {
   status.textContent = message;
   status.hidden = !message && phase !== 'play';
@@ -138,6 +128,7 @@ const Tet = (() => {
    setStatus();
    if (claim) state = {claim};
    if (claim && !next) {
+    if (claim.mode === 'draw') placeSealSentence();
     showAward(claim);
     return;
    }
@@ -299,9 +290,39 @@ const Tet = (() => {
   });
  }
 
+ function placeSealSentence() {
+  sealSentence.append(...gridSeals);
+  sealSentence.hidden = false;
+ }
+
+ async function liftSeals() {
+  if (!motionAllowed() || !sealSentence.animate) {
+   placeSealSentence();
+   return;
+  }
+  const origins = gridSeals.map(seal=>seal.getBoundingClientRect());
+  placeSealSentence();
+  const destinations = gridSeals.map(seal=>seal.getBoundingClientRect());
+  const lifts = gridSeals.map((seal,index)=>{
+   const from = origins[index], to = destinations[index];
+   const x = from.left + (from.width - to.width)/2 - to.left;
+   const y = from.top + (from.height - to.height)/2 - to.top;
+   return seal.animate([
+    {transform:`translate(${x}px,${y}px) scale(${from.width/to.width})`},
+    {transform:`translate(${x*.32}px,${y*.2-12}px) scale(1.08)`,offset:.66},
+    {transform:'none'}
+   ],{duration:760,delay:Math.floor(index/3)*75,fill:'both',easing:'cubic-bezier(.25,.65,.25,1)'});
+  });
+  flights = lifts;
+  await Promise.allSettled(lifts.map(animation=>animation.finished));
+  lifts.forEach(animation=>animation.cancel());
+ }
+
  async function revealOtherEnvelopes(values, slot, current) {
   switchTo('reveal');
   envelopes[slot].dataset.selected = 'true';
+  await liftSeals();
+  if (current !== session) return;
   for (const [index, button] of envelopes.entries()) {
    if (index === slot) continue;
    await new Promise(resolve => setTimeout(resolve, 1040));
@@ -377,7 +398,6 @@ const Tet = (() => {
    if (response.claim) {
     state = response;
     const jackpot = state.claim.amount === 599000;
-    rewardPaper.querySelector('.tet-seal-word').textContent = sealWords[slot ?? 0];
     if (response.openedOthers) {
      await revealOtherEnvelopes(response.openedOthers, slot, current);
      if (current !== session) return;
@@ -411,7 +431,10 @@ const Tet = (() => {
 
  find('.tet-fixed').onclick = () => run('fixed');
  collect.onclick = () => { switchTo('loading'); run('enter'); };
- nextYear.onclick = () => schedule(true);
+ nextYear.onclick = () => {
+  sealSentence.hidden = true;
+  schedule(true);
+ };
  returnResult.onclick = () => {
   clearTimeout(timer);
   viewingNextYear = false;
@@ -445,7 +468,9 @@ const Tet = (() => {
    ++session;
    state = null;
    phase = 'loading';
+   sealSentence.hidden = true;
    envelopes.forEach((button, slot) => {
+    button.firstElementChild.append(gridSeals[slot]);
     delete button.dataset.selected;
     delete button.dataset.opened;
     delete button.dataset.golden;
@@ -453,7 +478,7 @@ const Tet = (() => {
     button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
    });
    busy = false;
-   sky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>phase==='reveal'||phase==='center');
+   sky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>phase==='reveal'||phase==='center', ()=>!sealSentence.hidden);
    refreshTetConstellations();
    schedule();
   },
@@ -476,7 +501,7 @@ const Tet = (() => {
 function enterTet() { Tet.enter(); }
 function leaveTet() { Tet.leave(); }
 
-function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing) {
+function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing, hasSealSentence) {
  const ctx = canvas.getContext('2d');
  const starsCtx = starsCanvas.getContext('2d');
  const lettersCtx = letterCanvas.getContext('2d');
@@ -504,7 +529,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  ];
  let lastSample, frameInterval = 16.7, hadLetters = false;
  let lowResolution = false;
- let width, height, letterHeight, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, nextSide = 750, side = 0, meteorAt = 2200;
+ let width, height, letterHeight, greetingY, greetingWidth, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, nextSide = 750, side = 0, meteorAt = 2200;
  let meteor;
 
  function dot(color) {
@@ -570,6 +595,9 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   width=canvas.clientWidth;
   height=canvas.clientHeight;
   letterHeight=letterCanvas.clientHeight;
+  greetingY=Math.max(58,Math.min(110,window.innerHeight*.13));
+  greetingWidth=Math.min(width*.91,760);
+  letterCanvas.parentElement.style.setProperty('--tet-seal-row-top', `${greetingY+greetingWidth*.08+10}px`);
   bursts.length=0;
   greeting=null;
   hadLetters=false;
@@ -634,7 +662,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   for(const [i,fx] of [.36,.64,.50].entries()){
    launch(pick(shells),fx,between(.29,.52),size*(i===2?.92:1),i*245);
   }
-  launch('text',.5,Math.max(58,Math.min(110,height*.13))/height,Math.min(width*.91,760),160,palettes[0]);
+  if(!hasSealSentence())launch('text',.5,greetingY/height,greetingWidth,160,palettes[0]);
  }
 
  function launchFinale(){
@@ -644,12 +672,18 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    launch(index%3===1?'heart':'circle',x,y,size*(index===0?1.18:.83),
     index*145,palettes[index%3===1?1:0],'finale',index%2===0?5:4);
   }
-  launch('text',.5,Math.max(58,Math.min(110,height*.13))/height,Math.min(width*.91,760),260,palettes[0]);
+  launch('text',.5,greetingY/height,greetingWidth,260,palettes[0]);
  }
 
  function paintDot(sprite,x,y,size,alpha){
   ctx.globalAlpha=alpha;
   ctx.drawImage(sprite,x-size/2,y-size/2,size,size);
+ }
+
+ function paintGreeting(x,y,size,alpha){
+  lettersCtx.globalAlpha=alpha;
+  lettersCtx.drawImage(letterSheet,x-size/2,y-size*.09,size,size/6);
+  hadLetters=true;
  }
 
  function draw(now){
@@ -662,9 +696,13 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   const delta=Math.min(80,now-(last??now));
   last=now;
   if(!allowMotion()){
-   if(wasMoving){ctx.clearRect(0,0,width,height);lettersCtx.clearRect(0,0,width,letterHeight);}
+   if(wasMoving)ctx.clearRect(0,0,width,height);
+   if(hadLetters&&(wasMoving||!hasSealSentence())){
+    lettersCtx.clearRect(0,0,width,letterHeight);
+    hadLetters=false;
+   }
    wasMoving=false;
-   hadLetters=false;
+   if(hasSealSentence()&&!hadLetters)paintGreeting(width/2,greetingY,greetingWidth,1);
    if(finale){
     const finish=finale.finish;
     finale=null;
@@ -758,15 +796,16 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
     ctx.drawImage(atlas,column*shellTile,row*shellTile,shellTile,shellTile,x-span/2,centerY-span/2,span,span);
    }
   }
-  if(greeting){
+  if(hasSealSentence()){
+   greeting=null;
+   paintGreeting(width/2,greetingY,greetingWidth,.94+.06*Math.sin(tick/135));
+  }else if(greeting){
    greeting.age+=delta;
    const {x,y,size,age}=greeting;
    if(age>=3100)greeting=null;
    else {
     const widthNow=size*(1-Math.exp(-age/166));
-    lettersCtx.globalAlpha=Math.min(1,(1-age/3100)*3.2)*(.92+.08*Math.sin(age/135));
-    lettersCtx.drawImage(letterSheet,x-widthNow/2,y-widthNow*.09,widthNow,widthNow/6);
-    hadLetters=true;
+    paintGreeting(x,y,widthNow,Math.min(1,(1-age/3100)*3.2)*(.92+.08*Math.sin(age/135)));
    }
   }
   ctx.globalAlpha=1;
