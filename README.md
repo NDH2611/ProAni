@@ -26,6 +26,7 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.7.4 | Thu hẹp eo kính và làm rõ dòng cát chảy ở cổ đồng hồ. | [Ghi chú v1.0.7.4](docs/releases/v1.0.7.4.md) |
 | v1.0.7.3 | Bo hẹp cổ đồng hồ và nối cát ở ngăn trên với dòng cát chảy. | [Ghi chú v1.0.7.3](docs/releases/v1.0.7.3.md) |
 | v1.0.7.2 | Đồng hồ cát thủy tinh liền khối với cát vàng chuyển theo thời gian còn lại. | [Ghi chú v1.0.7.2](docs/releases/v1.0.7.2.md) |
 | v1.0.7.1 | Đặt hạn chọn dưới hai nút thao tác ở màn chọn bao lì xì. | [Ghi chú v1.0.7.1](docs/releases/v1.0.7.1.md) |
