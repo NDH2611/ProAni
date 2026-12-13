@@ -30,7 +30,7 @@ body[data-book=wishes] #book.screen .book-tools #saveStatus {
 body[data-book=wishes] #book.screen .book-tools {
   display: grid !important;
   grid-template-columns: repeat(4, auto);
-  margin-top: clamp(20px, 2.4vw, 24px) !important;
+  margin-top: clamp(32px, 3.6vw, 48px) !important;
 }
 body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -1; }
 @media (max-width: 420px) {
