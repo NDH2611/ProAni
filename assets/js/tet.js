@@ -11,6 +11,7 @@ const Tet = (() => {
  const retry = find('.tet-retry');
  const popup = find('.tet-popup');
  const canvas = find('.tet-sky');
+ const starsCanvas = find('.tet-stars');
  const money = new Intl.NumberFormat('vi-VN');
  const envelopes = [];
  let state, phase, busy, session = 0, stopSky = () => {};
@@ -194,7 +195,7 @@ const Tet = (() => {
     button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
    });
    busy = false;
-   stopSky = startTetSky(canvas, motionAllowed);
+   stopSky = startTetSky(canvas, starsCanvas, motionAllowed);
    run('enter');
   },
   leave() {
@@ -211,10 +212,11 @@ const Tet = (() => {
 function enterTet() { Tet.enter(); }
 function leaveTet() { Tet.leave(); }
 
-function startTetSky(canvas, allowMotion) {
+function startTetSky(canvas, starsCanvas, allowMotion) {
  const ctx = canvas.getContext('2d');
- const stars = Array.from({length:126}, () => [Math.random(), Math.random(), Math.random()]);
- const particles = [], rockets = [], flashes = [];
+ const starsCtx = starsCanvas.getContext('2d');
+ const stars = Array.from({length:90}, () => [Math.random(), Math.random(), Math.random()]);
+ const particles = [], rockets = [];
  const palettes = [
   ['#fff2bc','#ffcc79','#ee8b52'],
   ['#ffe1dd','#ff9ba9','#e85675'],
@@ -224,184 +226,164 @@ function startTetSky(canvas, allowMotion) {
  const shells = ['peony','chrysanthemum','willow','ring','heart'];
  const pick = list => list[Math.floor(Math.random()*list.length)];
  const between = (min,max) => min + Math.random()*(max-min);
- let width, height, raf, last, tick = 0, nextShow = 0, nextLow = 1050, meteorAt = 2200;
- let meteor, greeting;
- const textCanvas = document.createElement('canvas');
- textCanvas.width = 600;
- textCanvas.height = 100;
- const textCtx = textCanvas.getContext('2d');
- textCtx.font = 'bold 73px "Times New Roman", serif';
- textCtx.textAlign = 'center';
- textCtx.fillText('Happy New Year', 300, 72);
- const mask = textCtx.getImageData(0,0,600,100).data;
- const letters = [];
- for (let y=10;y<89;y+=4) for(let x=10;x<590;x+=4)
-  if(mask[(y*600+x)*4+3]>140) letters.push([(x-300)/600,(y-56)/600]);
+ const sprites = new Map();
+ const maxSparks = 650;
+ let width, height, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, meteorAt = 2200;
+ let meteor;
+
+ function dot(color) {
+  if (sprites.has(color)) return sprites.get(color);
+  const sprite=document.createElement('canvas');
+  sprite.width=sprite.height=32;
+  const paint=sprite.getContext('2d');
+  const glow=paint.createRadialGradient(16,16,0,16,16,16);
+  glow.addColorStop(0,'#fff8e6');
+  glow.addColorStop(.16,color);
+  glow.addColorStop(.36,color+'75');
+  glow.addColorStop(1,color+'00');
+  paint.fillStyle=glow;
+  paint.fillRect(0,0,32,32);
+  sprites.set(color,sprite);
+  return sprite;
+ }
+ for(const color of palettes.flat())dot(color);
+ const white=dot('#fff2bc');
+
+ // Sample the letters once. Only individual points are drawn into the live sky.
+ const stencil=document.createElement('canvas');
+ stencil.width=600;
+ stencil.height=100;
+ const text=stencil.getContext('2d');
+ text.font='bold 73px "Times New Roman", serif';
+ text.textAlign='center';
+ text.lineWidth=1.6;
+ text.strokeText('Happy New Year',300,72);
+ text.fillText('Happy New Year',300,72);
+ const mask=text.getImageData(0,0,600,100).data;
+ const letters=[];
+ for(let y=14;y<87;y+=5)for(let x=10;x<590;x+=5)
+  if(mask[(y*600+x)*4+3]>135)letters.push([(x-300)/600,(y-54)/600]);
 
  function resize() {
-  width = canvas.clientWidth;
-  height = canvas.clientHeight;
-  const scale = Math.min(devicePixelRatio, 2);
-  canvas.width = Math.round(width*scale);
-  canvas.height = Math.round(height*scale);
+  width=canvas.clientWidth;
+  height=canvas.clientHeight;
+  const scale=Math.min(1,Math.sqrt(1050000/Math.max(1,width*height)));
+  for(const layer of [canvas,starsCanvas]){
+   layer.width=Math.round(width*scale);
+   layer.height=Math.round(height*scale);
+  }
   ctx.setTransform(scale,0,0,scale,0,0);
+  starsCtx.setTransform(scale,0,0,scale,0,0);
+  for(const [x,y,z] of stars){
+   starsCtx.globalAlpha=.35+z*.54;
+   const size=2+z*6;
+   starsCtx.drawImage(white,x*width-size/2,y*height-size/2,size,size);
+  }
  }
 
  function burst({x,y,kind,palette,size}) {
-  flashes.push({x,y,color:palette[1],size,age:0});
-  if(kind==='text')greeting={x,y,size,age:0};
-  const count = kind==='willow' ? 115 : kind==='ring' ? 105 : 150;
-  const lift = Math.random()*Math.PI*2;
-  const dots = kind==='text' ? letters.map(([a,b])=>[a*size,b*size]) : Array.from({length:count},(_,i)=>{
-   const angle=i/count*Math.PI*2+lift;
+  const count=kind==='willow'?62:kind==='ring'?60:76;
+  const rotation=between(0,Math.PI*2);
+  const dots=kind==='text'?letters.map(([a,b])=>[a*size,b*size]):Array.from({length:count},(_,i)=>{
+   const angle=i/count*Math.PI*2+rotation;
    if(kind==='heart'){
     return [16*Math.sin(angle)**3*size/19,-(13*Math.cos(angle)-5*Math.cos(2*angle)-2*Math.cos(3*angle)-Math.cos(4*angle))*size/19];
    }
-   const radius=kind==='ring' ? between(.92,1.05) : kind==='peony'
-    ? Math.sqrt(between(.06,1)) : kind==='chrysanthemum' ? between(.63,1.14) : between(.48,1);
-   const h=kind==='willow' ? .72 : kind==='ring' ? .76 : 1;
+   const radius=kind==='ring'?between(.93,1.04):kind==='peony'?Math.sqrt(between(.08,1)):between(.61,1.08);
+   const h=kind==='willow'?.72:kind==='ring'?.76:1;
    return [Math.cos(angle)*size*radius,Math.sin(angle)*size*radius*h];
   });
-  for (const [dx,dy] of dots) {
-   const color = kind==='text' ? palette[0] : pick(palette);
-   const life = kind==='text' ? between(2200,3100) : kind==='willow' ? between(2600,3400) : between(1500,2350);
-   particles.push({x,y,dx,dy,color,life,age:0,kind,phase:between(0,Math.PI*2)});
+  // Keep the full greeting when a few ordinary bursts overlap.
+  const overflow=particles.length+dots.length-maxSparks;
+  if(overflow>0){
+   for(let i=particles.length-1, removed=0; i>=0 && removed<overflow; i--){
+    if(particles[i].kind==='text')continue;
+    particles.splice(i,1);
+    removed++;
+   }
   }
+  for(const [dx,dy] of dots){
+   const life=kind==='text'?between(2450,3050):kind==='willow'?between(2300,3050):between(1350,2020);
+   particles.push({x,y,dx,dy,life,age:0,kind,phase:between(0,Math.PI*2),radius:between(7.5,9),sprite:dot(pick(palette))});
+  }
+  paintDot(dot(palette[1]),x,y,Math.min(size*.56,66),.75);
  }
 
- function launch(kind,fx,fy,size,delay=0,palette=pick(palettes)) {
-  const x=width*fx, y=height*fy;
-  rockets.push({x,y,fromX:x+between(-.045,.045)*width,fromY:height*1.02,size,kind,palette,age:-delay,duration:between(700,1100)});
+ function launch(kind,fx,fy,size,delay=0,palette=pick(palettes)){
+  const x=width*fx;
+  rockets.push({x,y:height*fy,fromX:x+between(-.045,.045)*width,
+   fromY:height*1.02,size,kind,palette,age:-delay,duration:between(770,1060),sprite:dot(palette[0])});
  }
 
- function launchShow() {
+ function launchShow(){
   const size=Math.min(width*.17,245);
-  for(const fx of [.22,.78])launch(pick(shells),fx,between(.23,.37),size,between(0,320));
-  launch('text',.5,Math.max(58, Math.min(110,height*.13))/height,Math.min(width*.91,760),160,palettes[0]);
+  for(const fx of [.22,.78])launch(pick(shells),fx,between(.23,.37),size,between(0,300));
+  launch('text',.5,Math.max(58,Math.min(110,height*.13))/height,Math.min(width*.91,760),160,palettes[0]);
   for(const [fx,fy] of [[.09,.18],[.91,.18],[.11,.72],[.89,.72]])
-   launch(pick(shells),fx,fy,size*.46,between(180,700));
+   launch(pick(shells),fx,fy,size*.46,between(440,1040));
  }
 
- function sparkPosition(p, age) {
-  const t=Math.max(0, age);
-  const expansion=1-Math.exp(-t/(p.kind==='text'?154:740));
-  const fall=p.kind==='text'?9:p.kind==='willow'?205:75;
-  return [p.x+p.dx*expansion,p.y+p.dy*expansion+(t/p.life)**2*fall];
+ function paintDot(sprite,x,y,size,alpha){
+  ctx.globalAlpha=alpha;
+  ctx.drawImage(sprite,x-size/2,y-size/2,size,size);
  }
 
- function paintGreeting(delta) {
-  if(!greeting)return;
-  greeting.age+=delta;
-  const {x,y,size,age}=greeting;
-  if(age>3350){greeting=null;return;}
-  const alpha=Math.min(1,Math.max(0,(age-260)/360), (3350-age)/1030);
-  if(!alpha)return;
-  const span=size*.155;
-  ctx.globalAlpha=alpha*.48;
-  ctx.shadowColor='#ff9b36';
-  ctx.shadowBlur=36;
-  ctx.drawImage(greetingLight,x-size/2,y-span*.56,size,span);
-  ctx.shadowBlur=0;
-  ctx.globalAlpha=1;
-  // Reuse the glyph mask as a colored light stamp.
-  ctx.globalAlpha=alpha*.76;
-  ctx.drawImage(greetingLight,x-size/2,y-span*.56,size,span);
- }
-
- const greetingLight=document.createElement('canvas');
- greetingLight.width=600;
- greetingLight.height=100;
- const lightCtx=greetingLight.getContext('2d');
- lightCtx.drawImage(textCanvas,0,0);
- lightCtx.globalCompositeOperation='source-in';
- const gold=lightCtx.createLinearGradient(0,21,0,77);
- gold.addColorStop(0,'#fffceb');
- gold.addColorStop(.55,'#ffe6ad');
- gold.addColorStop(1,'#ffac4d');
- lightCtx.fillStyle=gold;
- lightCtx.fillRect(0,0,600,100);
-
- function draw(now) {
-  const delta=Math.min(40, now-(last ?? now));
-  last=now;
-  ctx.clearRect(0,0,width,height);
-  const enabled = allowMotion();
-  if (enabled) tick+=delta;
-  for(const [x,y,z] of stars){
-   ctx.globalAlpha=.35+z*.4+(enabled?Math.sin(tick/850+z*24)*.17:0);
-   ctx.fillStyle=z>.82?'#ffdeaa':'#b9caff';
-   ctx.beginPath();ctx.arc(x*width,y*height,.55+z*1.05,0,Math.PI*2);ctx.fill();
-  }
-  ctx.globalAlpha=1;
-  if(enabled) {
-   if(tick>=nextShow){launchShow();nextShow=tick+between(5600,6800);}
-   if(tick>=nextLow){
-    launch(pick(shells),between(.20,.80),between(.67,.85),Math.min(width*.16,185));
-    nextLow=tick+between(850,1550);
-   }
-   if(tick>=meteorAt){
-    meteor={x:width*(.5+Math.random()*.4),y:height*(.07+Math.random()*.13),age:0};
-    meteorAt=tick+5400+Math.random()*4100;
-   }
-   if(meteor){
-    meteor.age+=delta;
-    const p=Math.min(1,meteor.age/680), x=meteor.x-p*Math.min(width*.39,280), y=meteor.y+p*Math.min(height*.23,125);
-    if(p<1){
-     const tail=ctx.createLinearGradient(x,y,x+74,y-34);
-     tail.addColorStop(0,'#fffde8');tail.addColorStop(1,'#fff0');
-     ctx.strokeStyle=tail;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+74,y-34);ctx.stroke();
-    }else{
-     const fade=Math.max(0,1-(meteor.age-680)/350), glow=ctx.createRadialGradient(x,y,0,x,y,18);
-     glow.addColorStop(0,`rgba(255,236,191,${fade})`);glow.addColorStop(1,'#fff0');
-     ctx.fillStyle=glow;ctx.fillRect(x-18,y-18,36,36);
-     if(fade===0)meteor=null;
-    }
-   }
-   ctx.globalCompositeOperation='lighter';
-   for(let i=rockets.length-1;i>=0;i--){
-    const rocket=rockets[i];rocket.age+=delta;
-    if(rocket.age<0)continue;
-    const progress=Math.min(1,rocket.age/rocket.duration);
-    const x=rocket.fromX+(rocket.x-rocket.fromX)*progress;
-    const y=rocket.fromY+(rocket.y-rocket.fromY)*(1-(1-progress)**1.55);
-    const trail=ctx.createLinearGradient(x,y,x,y+38);
-    trail.addColorStop(0,rocket.palette[0]);trail.addColorStop(1,'#fff0');
-    ctx.globalAlpha=.91;ctx.fillStyle=trail;ctx.fillRect(x-1.3,y-1,2.6,38);
-    if(progress===1){burst(rocket);rockets.splice(i,1);}
-   }
-   for(let i=flashes.length-1;i>=0;i--){
-    const f=flashes[i];f.age+=delta;
-    if(f.age>500){flashes.splice(i,1);continue;}
-    const radius=Math.min(95,f.size*.55),glow=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,radius);
-    glow.addColorStop(0,'#fff5d7');glow.addColorStop(.16,f.color);glow.addColorStop(1,'#fff0');
-    ctx.globalAlpha=.52*(1-f.age/500)**2;
-    ctx.fillStyle=glow;ctx.fillRect(f.x-radius,f.y-radius,radius*2,radius*2);
-   }
-   for(let i=particles.length-1;i>=0;i--){
-    const p=particles[i];p.age+=delta;
-    const t=p.age/p.life;
-    if(t>=1){particles.splice(i,1);continue;}
-    const [x,y]=sparkPosition(p,p.age);
-    const [tx,ty]=sparkPosition(p,p.age-(p.kind==='willow'?510:p.kind==='chrysanthemum'?345:p.kind==='text'?28:245));
-    const alpha=Math.min(1,(1-t)*1.8)*(.78+.22*Math.cos(p.age/70+p.phase));
-    ctx.strokeStyle=p.color;
-    ctx.lineCap='round';
-    ctx.globalAlpha=alpha*.22;
-    ctx.lineWidth=p.kind==='text'?3.6:3.2;
-    ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(x,y);ctx.stroke();
-    ctx.globalAlpha=alpha*.82;
-    ctx.lineWidth=p.kind==='text'?1.5:1.1;
-    ctx.stroke();
-    ctx.fillStyle=t<.57?'#fff0d1':p.color;
-    ctx.globalAlpha=alpha;
-    const point=p.kind==='text'?1.8:2.1;
-    ctx.fillRect(x-point/2,y-point/2,point,point);
-   }
-   paintGreeting(delta);
-   ctx.globalAlpha=1;
-   ctx.globalCompositeOperation='source-over';
-  }
+ function draw(now){
   raf=requestAnimationFrame(draw);
+  if(now-(last??-Infinity)<30)return;
+  const delta=Math.min(50,now-(last??now));
+  last=now;
+  if(!allowMotion()){
+   if(wasMoving)ctx.clearRect(0,0,width,height);
+   wasMoving=false;
+   return;
+  }
+  wasMoving=true;
+  tick+=delta;
+  // Fade earlier positions once per frame. Trails follow the motion of round sparks.
+  ctx.globalCompositeOperation='destination-out';
+  ctx.fillStyle='#000';
+  ctx.globalAlpha=.33;
+  ctx.fillRect(0,0,width,height);
+  ctx.globalCompositeOperation='lighter';
+
+  if(tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
+  if(tick>=nextLow){
+   launch(pick(shells),between(.20,.80),between(.67,.85),Math.min(width*.16,185));
+   nextLow=tick+between(1100,1900);
+  }
+  if(tick>=meteorAt){
+   meteor={x:width*between(.5,.9),y:height*between(.07,.20),age:0};
+   meteorAt=tick+between(5400,9000);
+  }
+  if(meteor){
+   meteor.age+=delta;
+   const p=Math.min(1,meteor.age/680), x=meteor.x-p*Math.min(width*.39,280), y=meteor.y+p*Math.min(height*.23,125);
+   paintDot(white,x,y,p<1?13:38,p<1?1:Math.max(0,1-(meteor.age-680)/390));
+   if(meteor.age>=1070)meteor=null;
+  }
+  for(let i=rockets.length-1;i>=0;i--){
+   const rocket=rockets[i];rocket.age+=delta;
+   if(rocket.age<0)continue;
+   const p=Math.min(1,rocket.age/rocket.duration);
+   paintDot(rocket.sprite,rocket.fromX+(rocket.x-rocket.fromX)*p,
+    rocket.fromY+(rocket.y-rocket.fromY)*(1-(1-p)**1.55),11,.95);
+   if(p===1){burst(rocket);rockets.splice(i,1);}
+  }
+  for(let i=particles.length-1;i>=0;i--){
+   const spark=particles[i];spark.age+=delta;
+   const t=spark.age/spark.life;
+   if(t>=1){particles.splice(i,1);continue;}
+   const textSpark=spark.kind==='text';
+   const expansion=1-Math.exp(-spark.age/(textSpark?166:660));
+   const fall=textSpark?4:spark.kind==='willow'?205:69;
+   const twinkle=.76+.24*Math.cos(spark.age/68+spark.phase);
+   const fade=Math.min(1,(1-t)*(textSpark?1.6:1.9));
+   paintDot(spark.sprite,spark.x+spark.dx*expansion,spark.y+spark.dy*expansion+t*t*fall,
+    textSpark?8:spark.radius,fade*twinkle);
+  }
+  ctx.globalAlpha=1;
+  ctx.globalCompositeOperation='source-over';
  }
  resize();
  window.addEventListener('resize',resize);
