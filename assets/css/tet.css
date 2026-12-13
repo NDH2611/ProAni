@@ -64,7 +64,7 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
   transform-box: view-box;
   transition: transform 1s linear;
 }
-.tet-sand-upper { transform-origin: 60px 110px; transform: scaleY(calc(1 - var(--tet-sand-level))); }
+.tet-sand-upper { transform-origin: 60px 114px; transform: scaleY(calc(1 - var(--tet-sand-level))); }
 .tet-sand-lower { transform-origin: 60px 200px; transform: scaleY(var(--tet-sand-level)); }
 .tet-sand-stream { animation: tet-sand-fall .31s linear infinite; }
 body.still .tet-sand-stream { animation-play-state: paused; }
