@@ -2,9 +2,6 @@ body[data-book=wishes] #book.screen .book-wrap {
   display: block !important;
   width: min(90vw, 950px) !important;
   max-width: none !important;
-  height: auto !important;
-  min-height: 0 !important;
-  flex: none;
   padding: 0;
   margin-inline: auto;
   background: transparent;
@@ -19,22 +16,15 @@ body[data-book=wishes] #book .turn,
 body[data-book=wishes] #deletePage {
   display: none !important;
 }
-body[data-book=wishes] #book.screen .book-tools #saveStatus {
-  position: static;
-  inset: auto;
-  transform: none;
-  margin: 0;
-  justify-self: center;
-  width: max-content;
-}
-body[data-book=wishes] #book.screen .book-tools {
-  display: grid !important;
-  grid-template-columns: repeat(4, auto);
-  margin-top: clamp(32px, 3.6vw, 48px) !important;
-}
-body[data-book=wishes] #book.screen .book-tools #saveStatus { grid-column: 1 / -1; }
 @media (max-width: 420px) {
-  body[data-book=wishes] #book.screen .book-tools { grid-template-columns: repeat(2, auto); }
+  body[data-book=wishes] #book.screen .book-tools {
+    display: grid !important;
+    grid-template-columns: repeat(2, auto);
+  }
+  body[data-book=wishes] #book.screen .book-tools #saveStatus {
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
 }
 #wishBoard[hidden], .wish-dialog [hidden] { display: none !important; }
 .wish-board {
