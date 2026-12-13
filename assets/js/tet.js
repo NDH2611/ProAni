@@ -53,11 +53,17 @@ const Tet = (() => {
  function paper(label) {
   const shell = document.createElement('span');
   shell.className = 'tet-paper';
-  for (const name of ['note', 'pocket', 'flap']) {
-   const piece = document.createElement('span');
-   piece.className = 'tet-' + name;
-   shell.append(piece);
-  }
+  const gradient = `tet-pocket-ink-${envelopes.length}`;
+  shell.innerHTML = `<span class="tet-note"></span>
+   <svg class="tet-pocket" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="${gradient}" x2="90%" y2="100%">
+     <stop class="tet-pocket-light"/>
+     <stop class="tet-pocket-middle" offset=".53"/>
+     <stop class="tet-pocket-dark" offset="1"/>
+    </linearGradient></defs>
+    <path fill="url(#${gradient})" d="M1 1 L80 46 L159 1 V94 Q159 99 154 99 H6 Q1 99 1 94Z"/>
+   </svg>
+   <span class="tet-flap"></span>`;
   if(label)shell.append(makeSeal(label));
   return shell;
  }

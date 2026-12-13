@@ -119,11 +119,18 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 }
 .tet-pocket,.tet-flap,.tet-note,.tet-seal { position: absolute; }
 .tet-pocket {
-  inset: 0; border-radius: inherit; border: 1px solid #eab475a1;
-  background: linear-gradient(27deg,#941831,#d9464e 62%,#a21d37);
-  clip-path: polygon(0 0,50% 46%,100% 0,100% 100%,0 100%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: #eab475a1;
+  stroke-linejoin: round;
+  pointer-events: none;
   z-index: 2;
 }
+.tet-pocket path { pointer-events: visiblePainted; }
+.tet-pocket-light { stop-color: var(--tet-pocket-light, #a21d37); }
+.tet-pocket-middle { stop-color: var(--tet-pocket-middle, #d9464e); }
+.tet-pocket-dark { stop-color: var(--tet-pocket-dark, #941831); }
 .tet-flap {
   inset: 0 0 52%;
   z-index: 3;
@@ -206,12 +213,12 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   transform: translateY(-25%);
   animation: tet-note-rise .34s 1.04s ease-out both;
 }
-.tet-envelope[data-opened] .tet-flap { z-index: 0; transform: rotateX(160deg); animation: tet-open .30s .78s ease-out both; }
+.tet-envelope[data-opened] .tet-flap { z-index: 0; transform: scaleY(-.94); animation: tet-open .30s .78s ease-out both; }
 
 .tet-panel[data-phase=reveal] > :is(.tet-status, .tet-secret),
 .tet-panel[data-phase=reveal] .tet-actions { visibility: hidden; }
 .tet-result { padding-top: clamp(62px, 11vh, 118px); }
-.tet-reveal { width: min(100%,210px); margin: 32px auto 14px; perspective: 460px; }
+.tet-reveal { width: min(100%,210px); margin: 32px auto 14px; }
 .tet-reveal .tet-paper { max-width: none; }
 .tet-result h2 { margin: 20px 0 8px; color: #ffdc9c; font-size: 21px; }
 .tet-amount { margin: 4px 0 18px; color: #ffe9af; font-size: clamp(34px,8vw,60px); font-weight: bold; }
@@ -223,10 +230,10 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   font: bold clamp(17px, 4vw, 23px)/1 'Times New Roman',Times,serif;
   color: #652534;
   text-shadow: none;
-  transform: translateY(-49%);
+  transform: translateY(-25%);
   z-index: 1;
 }
-.tet-reveal .tet-flap { transform: rotateX(160deg); z-index: 0; }
+.tet-reveal .tet-flap { transform: scaleY(-.94); z-index: 0; }
 .tet-reveal .tet-seal { opacity: 0; }
 .tet-result .tet-reveal { animation: tet-float 4.5s ease-in-out infinite; }
 @keyframes tet-float { 50% { transform: translateY(-6px); } }
@@ -249,7 +256,9 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   box-shadow: 0 0 32px #ffbb4b88, inset 0 1px #fff3bc;
 }
 [data-golden=true] .tet-pocket {
-  background: linear-gradient(27deg,#96530d,#ffd979 62%,#ca8d2c);
+  --tet-pocket-light: #ca8d2c;
+  --tet-pocket-middle: #ffd979;
+  --tet-pocket-dark: #96530d;
 }
 [data-golden=true] .tet-flap { background: linear-gradient(#fff1ac,#d7962d); }
 .tet-result[data-centered=true] :is(h2,.tet-amount,.tet-next-year) { visibility: hidden; }
@@ -317,9 +326,9 @@ body.still .tet-constellations { display: none; }
 }
 
 @keyframes tet-open {
-  from { transform: rotateX(0); z-index: 3; }
+  from { transform: scaleY(1); z-index: 3; }
   98% { z-index: 3; }
-  to { transform: rotateX(160deg); z-index: 0; }
+  to { transform: scaleY(-.94); z-index: 0; }
 }
 @keyframes tet-note-rise { from { transform: translateY(0); } }
 @keyframes tet-result-fade { from { opacity: 0; } to { opacity: 1; } }
