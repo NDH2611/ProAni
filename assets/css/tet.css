@@ -47,6 +47,7 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 }
 #tet :is(.tet-modes button,.tet-actions button,.tet-envelope):disabled { cursor: default; }
 .tet-actions button:disabled { opacity: .65; }
+.tet-play:has(.tet-seal-orbit) .tet-actions { visibility: hidden; }
 .tet-grid {
   position: relative;
   display: grid;

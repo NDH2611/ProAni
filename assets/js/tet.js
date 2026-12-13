@@ -114,15 +114,25 @@ const Tet = (() => {
   orbit.setAttribute('aria-hidden','true');
   grid.append(orbit);
 
+  const duration = 1550;
+  const centerX = bounds.left + bounds.width/2, centerY = bounds.top + bounds.height/2;
+  const radiusX = Math.min(bounds.width*.57,window.innerWidth*.45);
+  const radiusY = bounds.height*.55;
   const paperFlights = papers.map((paper, index) => {
    const from = boxes[index], to = boxes[order[index]];
-   const dx = to.left - from.left, dy = to.top - from.top;
-   const lift = index % 2 ? 22 : -22;
+   const x = from.left + from.width/2, y = from.top + from.height/2;
+   const targetX = to.left + to.width/2, targetY = to.top + to.height/2;
+   const pack = (destX,destY,angle=0) =>
+    `translate(${centerX+(destX-centerX)*.44-x}px,${centerY+(destY-centerY)*.44-y}px) rotate(${angle}deg) scale(.53)`;
    return paper.animate([
     { transform:'none' },
-    { transform:`translate(${dx*.5}px,${dy*.5+lift}px) rotate(${lift*.55}deg)`, offset:.53 },
-    { transform:`translate(${dx}px,${dy}px)` }
-   ], { duration:850, delay:230, fill:'both', easing:'cubic-bezier(.35,.06,.25,1)' });
+    { transform:pack(x,y),offset:.16 },
+    { transform:pack((x+targetX)/2,(y+targetY)/2,index%2?21:-21),offset:.43 },
+    { transform:pack(targetX,targetY),offset:.63 },
+    { transform:pack(targetX,targetY),offset:.76 },
+    { transform:`translate(${targetX-x}px,${targetY-y}px)`,offset:.90 },
+    { transform:`translate(${targetX-x}px,${targetY-y}px)` }
+   ], {duration,fill:'both',easing:'linear'});
   });
   const sealFlights = seals.map((seal,index)=>{
    const box = sealBoxes[index];
@@ -133,20 +143,18 @@ const Tet = (() => {
    seal.style.width = `${box.width}px`;
    orbit.append(seal);
    const startAngle = index/seals.length*Math.PI*2-Math.PI/2;
-   const radiusX = Math.min(bounds.width*.56,window.innerWidth*.44);
-   const radiusY = bounds.height*.53;
    const arc = Array.from({length:19},(_,step)=>{
     const progress=step/18, angle=startAngle+progress*Math.PI*2;
     const dx=bounds.width/2+Math.cos(angle)*radiusX-x;
     const dy=bounds.height/2+Math.sin(angle)*radiusY-y;
-    return {offset:.17+progress*.59,transform:`translate3d(${dx}px,${dy}px,0) scale(.87)`};
+    return {offset:.18+progress*.56,transform:`translate3d(${dx}px,${dy}px,0) scale(.87)`};
    });
    return seal.animate([
     {transform:'none'}, ...arc,
     {transform:'none',offset:.96},
     {transform:'scale(1.06)',offset:.985},
     {transform:'none'}
-   ],{duration:1470,fill:'both'});
+   ],{duration,fill:'both'});
   });
   const activeFlights = [...paperFlights,...sealFlights];
   flights = activeFlights;
@@ -379,6 +387,9 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   ['#dbfaff','#93ccef','#7195db']
  ];
  const shells = ['circle','heart'];
+ const atlas = new Image();
+ atlas.src = 'assets/media/ui/tet-shells.png';
+ const shellTile = 192;
  const shellFall = 48;
  const pick = list => list[Math.floor(Math.random()*list.length)];
  const between = (min,max) => min + Math.random()*(max-min);
@@ -390,6 +401,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   {lane:'right', x:.88, next:0}
  ];
  let lastSample, frameInterval = 16.7, hadLetters = false;
+ let lowResolution = false;
  let width, height, letterHeight, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, nextSide = 750, side = 0, meteorAt = 2200;
  let meteor;
 
@@ -445,6 +457,13 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   letterInk.drawImage(dot(palettes[0][index%3]),x-size/2,y-size/2,size,size);
  }
 
+ function sizeFireworkCanvas(pixelBudget) {
+  const scale=Math.min(1,Math.sqrt(pixelBudget/Math.max(1,width*height)));
+  canvas.width=Math.round(width*scale);
+  canvas.height=Math.round(height*scale);
+  ctx.setTransform(scale,0,0,scale,0,0);
+ }
+
  function resize() {
   width=canvas.clientWidth;
   height=canvas.clientHeight;
@@ -459,11 +478,11 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   nextLow=tick+1050;
   nextSide=tick+750;
   const scale=Math.min(1,Math.sqrt(430000/Math.max(1,width*height)));
-  for(const layer of [canvas,starsCanvas,letterCanvas]){
+  for(const layer of [starsCanvas,letterCanvas]){
    layer.width=Math.round(width*scale);
    layer.height=Math.round(layer.clientHeight*scale);
   }
-  ctx.setTransform(scale,0,0,scale,0,0);
+  sizeFireworkCanvas(lowResolution?270000:430000);
   starsCtx.setTransform(scale,0,0,scale,0,0);
   lettersCtx.setTransform(scale,0,0,scale,0,0);
   for(const [x,y,z] of stars){
@@ -479,26 +498,10 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    greeting={x,y,size,age:0};
    return;
   }
-  const dots=layers.flatMap(([count,scale],layer)=>{
-   const rotation=between(0,Math.PI*2);
-   return Array.from({length:count},(_,i)=>{
-    const angle=i/count*Math.PI*2+rotation;
-    const radius=size*scale*between(.92,1);
-    const dy = kind==='heart'
-     ? -(13*Math.cos(angle)-5*Math.cos(2*angle)-2*Math.cos(3*angle)-Math.cos(4*angle))*radius/19
-     : Math.sin(angle)*radius;
-    const dx = kind==='heart' ? 16*Math.sin(angle)**3*radius/19 : Math.cos(angle)*radius;
-    return [dx,dy,layer];
-   });
-  });
-  const life=between(1500,1950);
-  const sparks=dots.map(([dx,dy,layer])=>{
-   const color=palette[layer % palette.length];
-   const phase=between(0,Math.PI*2);
-   return {dx,dy,cos:Math.cos(phase),sin:Math.sin(phase),
-    radius:between(10,12.8),sprite:dot(color)};
-  });
-  bursts.push({x,y,life,age:0,lane,sparks});
+  const column=layers.length-2;
+  const row=shells.indexOf(kind)*palettes.length+palettes.indexOf(palette);
+  const count=layers.reduce((total,[amount])=>total+amount,0);
+  bursts.push({x,y,size,age:0,life:between(1500,1950),lane,count,column,row});
  }
 
  function launch(kind,fx,fy,size,delay=0,palette=pick(palettes),lane='main'){
@@ -554,12 +557,12 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   }
   wasMoving=true;
   tick+=delta;
-  // Fade earlier positions once per frame. Trails follow the motion of round sparks.
-  ctx.globalCompositeOperation='destination-out';
-  ctx.fillStyle='#000';
-  ctx.globalAlpha=.33;
-  ctx.fillRect(0,0,width,height);
-  ctx.globalCompositeOperation='source-over';
+  if(!lowResolution&&tick>900&&frameInterval>23){
+   lowResolution=true;
+   sizeFireworkCanvas(270000);
+  }
+  // Clear the sky without blending a translucent rectangle over the whole canvas.
+  ctx.clearRect(0,0,width,height);
   if(hadLetters)lettersCtx.clearRect(0,0,width,letterHeight);
   hadLetters=false;
 
@@ -586,6 +589,9 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   if(meteor){
    meteor.age+=delta;
    const p=Math.min(1,meteor.age/680), x=meteor.x-p*Math.min(width*.39,280), y=meteor.y+p*Math.min(height*.23,125);
+   if(p<1){
+    for(let i=4;i>0;i--)paintDot(white,x+i*8,y-i*4,9-i,.48/i);
+   }
    paintDot(white,x,y,p<1?13:38,p<1?1:Math.max(0,1-(meteor.age-680)/390));
    if(meteor.age>=1070)meteor=null;
   }
@@ -593,8 +599,11 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    const rocket=rockets[i];rocket.age+=delta;
    if(rocket.age<0)continue;
    const p=Math.min(1,rocket.age/rocket.duration);
-   paintDot(rocket.sprite,rocket.fromX+(rocket.x-rocket.fromX)*p,
-    rocket.fromY+(rocket.y-rocket.fromY)*(1-(1-p)**1.55),11,.95);
+   for(let trail=3;trail>=0;trail--){
+    const step=Math.max(0,p-trail*.023);
+    paintDot(rocket.sprite,rocket.fromX+(rocket.x-rocket.fromX)*step,
+     rocket.fromY+(rocket.y-rocket.fromY)*(1-(1-step)**1.55),11-trail*1.7,.95/(trail+1));
+   }
    if(p===1){burst(rocket);rockets.splice(i,1);}
   }
   for(let i=bursts.length-1;i>=0;i--){
@@ -602,20 +611,21 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    group.age+=delta;
    const t=group.age/group.life;
    if(t>=1){
-    reserved[group.lane]-=group.sparks.length;
+    reserved[group.lane]-=group.count;
     bursts.splice(i,1);
     continue;
    }
-   const {x,y,age,sparks}=group;
-   const expansion=1-Math.exp(-age/660);
-   const baseY=y+t*t*shellFall;
+   if(!atlas.naturalWidth)continue;
+   const {x,y,age,size,column,row}=group;
    const fade=Math.min(1,(1-t)*2.6);
-   const wave=age/68;
-   const cos=Math.cos(wave), sin=Math.sin(wave);
-   for(const spark of sparks){
-    const twinkle=.91+.09*(cos*spark.cos-sin*spark.sin);
-    paintDot(spark.sprite,x+spark.dx*expansion,baseY+spark.dy*expansion,
-     spark.radius,fade*twinkle);
+   for(let trail=1;trail>=0;trail--){
+    const at=Math.max(0,age-trail*80);
+    const radius=size*(1-Math.exp(-at/660));
+    const span=radius*shellTile/84;
+    if(span<1)continue;
+    const centerY=y+(at/group.life)**2*shellFall;
+    ctx.globalAlpha=trail?fade*.28:fade;
+    ctx.drawImage(atlas,column*shellTile,row*shellTile,shellTile,shellTile,x-span/2,centerY-span/2,span,span);
    }
   }
   if(greeting){
