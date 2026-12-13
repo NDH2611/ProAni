@@ -48,6 +48,11 @@ const Tet = (() => {
  find('.tet-reveal').append(paper());
  find('.tet-popup-reveal').append(paper());
  find('.tet-popup-close').onclick = () => popup.close();
+ popup.addEventListener('close', () => {
+  if (phase !== 'popup' || popup.open) return;
+  switchTo('result');
+  find('.tet-amount').focus({preventScroll:true});
+ });
 
  function setStatus(message = '') {
   status.textContent = message;
@@ -98,20 +103,20 @@ const Tet = (() => {
   activeFlights.forEach(animation => animation.cancel());
  }
 
- async function revealOtherEnvelopes(values, slot) {
+ async function revealOtherEnvelopes(values, slot, current) {
   switchTo('reveal');
-  setStatus(`Tám bao còn lại đã mở. Đang mở bao số ${slot + 1} của bạn…`);
-  envelopes.forEach((button, index) => {
-   if (index === slot) {
-    button.dataset.selected = 'true';
-    return;
-   }
+  setStatus('Đang mở tám bao còn lại…');
+  envelopes[slot].dataset.selected = 'true';
+  for (const [index, button] of envelopes.entries()) {
+   if (index === slot) continue;
+   await new Promise(resolve => setTimeout(resolve, 540));
+   if (current !== session) return;
    const label = money.format(values[index]) + ' ₫';
    button.querySelector('.tet-note').textContent = label;
    button.setAttribute('aria-label', `Bao số ${index + 1}, ${label}`);
    button.dataset.opened = 'true';
-  });
-  await new Promise(resolve => setTimeout(resolve, 2500));
+  }
+  await new Promise(resolve => setTimeout(resolve, 1100));
  }
 
  async function run(action, slot) {
@@ -129,20 +134,23 @@ const Tet = (() => {
    if (response.claim) {
     state = response;
     if (response.openedOthers) {
-     await revealOtherEnvelopes(response.openedOthers, slot);
+     await revealOtherEnvelopes(response.openedOthers, slot, current);
      if (current !== session) return;
     }
     const amount = money.format(state.claim.amount) + ' ₫';
     find('.tet-amount').textContent = amount;
     setStatus();
-    switchTo('result');
     find('.tet-amount').setAttribute('aria-live','polite');
     find('.tet-amount').tabIndex = -1;
     if (action !== 'enter' && response.applied) {
+     switchTo('popup');
      find('.tet-popup-amount').textContent = amount;
      popup.dataset.opening = String(motionAllowed());
      popup.showModal();
-    } else find('.tet-amount').focus({preventScroll:true});
+    } else {
+     switchTo('result');
+     find('.tet-amount').focus({preventScroll:true});
+    }
     return;
    }
    state = response;
@@ -203,6 +211,7 @@ const Tet = (() => {
    flights.forEach(animation => animation.cancel());
    flights = [];
    stopSky();
+   phase = null;
    if (popup.open) popup.close();
    busy = false;
   }
@@ -223,11 +232,13 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
   ['#f4e5ff','#cdb0f4','#9c79de'],
   ['#dbfaff','#93ccef','#7195db']
  ];
- const shells = ['peony','chrysanthemum','willow','ring','heart'];
+ const shells = ['circle','heart'];
+ const shellFall = 48;
  const pick = list => list[Math.floor(Math.random()*list.length)];
  const between = (min,max) => min + Math.random()*(max-min);
  const sprites = new Map();
- const maxSparks = 650;
+ const maxShellSparks = 300;
+ let shellSparks = 0;
  let width, height, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, meteorAt = 2200;
  let meteor;
 
@@ -238,8 +249,9 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
   const paint=sprite.getContext('2d');
   const glow=paint.createRadialGradient(16,16,0,16,16,16);
   glow.addColorStop(0,'#fff8e6');
-  glow.addColorStop(.16,color);
-  glow.addColorStop(.36,color+'75');
+  glow.addColorStop(.13,'#fff4d8');
+  glow.addColorStop(.28,color);
+  glow.addColorStop(.54,color+'78');
   glow.addColorStop(1,color+'00');
   paint.fillStyle=glow;
   paint.fillRect(0,0,32,32);
@@ -256,17 +268,27 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
  const text=stencil.getContext('2d');
  text.font='bold 73px "Times New Roman", serif';
  text.textAlign='center';
- text.lineWidth=1.6;
+ text.lineWidth=1.8;
  text.strokeText('Happy New Year',300,72);
  text.fillText('Happy New Year',300,72);
  const mask=text.getImageData(0,0,600,100).data;
  const letters=[];
- for(let y=14;y<87;y+=5)for(let x=10;x<590;x+=5)
-  if(mask[(y*600+x)*4+3]>135)letters.push([(x-300)/600,(y-54)/600]);
+ // Collect ink within each cell so a thin stroke falling between grid points still gets a spark.
+ for(let y=10;y<90;y+=5)for(let x=0;x<600;x+=5){
+  let covered=0;
+  for(let dy=0;dy<5;dy++)for(let dx=0;dx<5;dx++)
+   covered+=mask[((y+dy)*600+x+dx)*4+3];
+  if(covered>420)letters.push([(x+2.5-300)/600,(y+2.5-54)/600]);
+ }
 
  function resize() {
   width=canvas.clientWidth;
   height=canvas.clientHeight;
+  particles.length=0;
+  rockets.length=0;
+  shellSparks=0;
+  nextShow=tick;
+  nextLow=tick+1050;
   const scale=Math.min(1,Math.sqrt(1050000/Math.max(1,width*height)));
   for(const layer of [canvas,starsCanvas]){
    layer.width=Math.round(width*scale);
@@ -282,36 +304,37 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
  }
 
  function burst({x,y,kind,palette,size}) {
-  const count=kind==='willow'?62:kind==='ring'?60:76;
+  const lettering=kind==='text';
+  // Admit complete shells only. Never remove one side of a shell already in flight.
+  const count=kind==='heart'?63:68;
+  if(!lettering && shellSparks+count>maxShellSparks)return false;
+  if(!lettering)shellSparks+=count;
   const rotation=between(0,Math.PI*2);
-  const dots=kind==='text'?letters.map(([a,b])=>[a*size,b*size]):Array.from({length:count},(_,i)=>{
+  const dots=lettering?letters.map(([a,b])=>[a*size,b*size]):Array.from({length:count},(_,i)=>{
    const angle=i/count*Math.PI*2+rotation;
+   const spread=between(.88,1);
    if(kind==='heart'){
-    return [16*Math.sin(angle)**3*size/19,-(13*Math.cos(angle)-5*Math.cos(2*angle)-2*Math.cos(3*angle)-Math.cos(4*angle))*size/19];
+    return [16*Math.sin(angle)**3*size*spread/19,-(13*Math.cos(angle)-5*Math.cos(2*angle)-2*Math.cos(3*angle)-Math.cos(4*angle))*size*spread/19];
    }
-   const radius=kind==='ring'?between(.93,1.04):kind==='peony'?Math.sqrt(between(.08,1)):between(.61,1.08);
-   const h=kind==='willow'?.72:kind==='ring'?.76:1;
-   return [Math.cos(angle)*size*radius,Math.sin(angle)*size*radius*h];
+   return [Math.cos(angle)*size*spread,Math.sin(angle)*size*spread];
   });
-  // Keep the full greeting when a few ordinary bursts overlap.
-  const overflow=particles.length+dots.length-maxSparks;
-  if(overflow>0){
-   for(let i=particles.length-1, removed=0; i>=0 && removed<overflow; i--){
-    if(particles[i].kind==='text')continue;
-    particles.splice(i,1);
-    removed++;
-   }
-  }
+  const life=lettering?3000:between(1800,2200);
   for(const [dx,dy] of dots){
-   const life=kind==='text'?between(2450,3050):kind==='willow'?between(2300,3050):between(1350,2020);
-   particles.push({x,y,dx,dy,life,age:0,kind,phase:between(0,Math.PI*2),radius:between(7.5,9),sprite:dot(pick(palette))});
+   particles.push({x,y,dx,dy,life,age:0,kind,phase:between(0,Math.PI*2),radius:between(8.8,10.2),sprite:dot(pick(palette))});
   }
-  paintDot(dot(palette[1]),x,y,Math.min(size*.56,66),.75);
+  paintDot(dot(palette[1]),x,y,Math.min(size*.62,66),.8);
+  return true;
  }
 
  function launch(kind,fx,fy,size,delay=0,palette=pick(palettes)){
-  const x=width*fx;
-  rockets.push({x,y:height*fy,fromX:x+between(-.045,.045)*width,
+  let x=width*fx, y=height*fy;
+  if(kind!=='text'){
+   size=Math.min(size,(width-24)/2,(height-shellFall-24)/2);
+   const margin=size+12;
+   x=Math.max(margin,Math.min(width-margin,x));
+   y=Math.max(margin,Math.min(height-margin-shellFall,y));
+  }
+  rockets.push({x,y,fromX:x+between(-.045,.045)*width,
    fromY:height*1.02,size,kind,palette,age:-delay,duration:between(770,1060),sprite:dot(palette[0])});
  }
 
@@ -368,19 +391,23 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
    const p=Math.min(1,rocket.age/rocket.duration);
    paintDot(rocket.sprite,rocket.fromX+(rocket.x-rocket.fromX)*p,
     rocket.fromY+(rocket.y-rocket.fromY)*(1-(1-p)**1.55),11,.95);
-   if(p===1){burst(rocket);rockets.splice(i,1);}
+   if(p===1 && burst(rocket))rockets.splice(i,1);
   }
   for(let i=particles.length-1;i>=0;i--){
    const spark=particles[i];spark.age+=delta;
    const t=spark.age/spark.life;
-   if(t>=1){particles.splice(i,1);continue;}
+   if(t>=1){
+    if(spark.kind!=='text')shellSparks--;
+    particles.splice(i,1);
+    continue;
+   }
    const textSpark=spark.kind==='text';
    const expansion=1-Math.exp(-spark.age/(textSpark?166:660));
-   const fall=textSpark?4:spark.kind==='willow'?205:69;
-   const twinkle=.76+.24*Math.cos(spark.age/68+spark.phase);
-   const fade=Math.min(1,(1-t)*(textSpark?1.6:1.9));
+   const fall=textSpark?3:shellFall;
+   const twinkle=.83+.17*Math.cos(spark.age/68+spark.phase);
+   const fade=Math.min(1,(1-t)*(textSpark?2.5:2.1));
    paintDot(spark.sprite,spark.x+spark.dx*expansion,spark.y+spark.dy*expansion+t*t*fall,
-    textSpark?8:spark.radius,fade*twinkle);
+    textSpark?9.4:spark.radius,fade*twinkle);
   }
   ctx.globalAlpha=1;
   ctx.globalCompositeOperation='source-over';
