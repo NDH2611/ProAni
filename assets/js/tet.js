@@ -29,12 +29,14 @@ const Tet = (() => {
   word.className = 'tet-seal-word';
   word.textContent = label;
   seal.append(word);
-  for(let i=0;i<9;i++){
+  for(let i=0;i<15;i++){
    const spark = document.createElement('i');
-   const angle = i/9*Math.PI*2;
-   const radius = 14 + (i%3)*5;
-   spark.style.setProperty('--spark-x', Math.round(Math.cos(angle)*radius)+'px');
-   spark.style.setProperty('--spark-y', Math.round(Math.sin(angle)*radius)+'px');
+   const angle = i/15*Math.PI*2;
+   const radius = 9 + (i%4)*4;
+   spark.style.setProperty('--origin-x', Math.round(Math.cos(angle)*radius)+'px');
+   spark.style.setProperty('--origin-y', Math.round(Math.sin(angle)*radius)+'px');
+   spark.style.setProperty('--spark-x', Math.round(Math.cos(angle)*(radius+13))+'px');
+   spark.style.setProperty('--spark-y', (-38-(i%5)*7)+'px');
    seal.append(spark);
   }
   return seal;
@@ -58,7 +60,7 @@ const Tet = (() => {
    button.type = 'button';
    button.className = 'tet-envelope';
    button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
-   button.append(paper(),makeSeal(sealWords[slot]));
+   button.append(paper(sealWords[slot]));
    button.onclick = () => run('draw', slot);
    envelopes.push(button);
    grid.append(button);
@@ -94,25 +96,33 @@ const Tet = (() => {
 
  async function animateShuffle() {
   if (!motionAllowed() || !grid.animate) return;
-  const boxes = envelopes.map(button => button.getBoundingClientRect());
+  const current = session;
+  const papers = envelopes.map(button => button.firstElementChild);
+  const boxes = papers.map(paper => paper.getBoundingClientRect());
   const order = boxes.map((_, index) => index);
   for (let i = order.length - 1; i > 0; i--) {
    const j = Math.floor(Math.random() * i);
    [order[i], order[j]] = [order[j], order[i]];
   }
-  flights = envelopes.map((button, index) => {
+  flights = papers.map((paper, index) => {
    const from = boxes[index], to = boxes[order[index]];
    const dx = to.left - from.left, dy = to.top - from.top;
-   const lift = index % 2 ? 24 : -24;
-   return button.firstElementChild.animate([
-    { transform:'translate3d(0,0,0) rotateY(0)' },
-    { transform:`translate3d(${dx * .45}px,${dy * .45 + lift}px,70px) rotateY(155deg)`, offset:.52 },
-    { transform:`translate3d(${dx}px,${dy}px,0) rotateY(360deg)`, offset:.94 },
-    { transform:`translate3d(${dx}px,${dy}px,0) rotateY(360deg)` }
-   ], { duration:850, fill:'both', easing:'cubic-bezier(.35,.06,.25,1)' });
+   const lift = index % 2 ? 22 : -22;
+   return paper.animate([
+    { transform:'none' },
+    { transform:`translate(${dx*.5}px,${dy*.5+lift}px) rotate(${lift*.55}deg)`, offset:.53 },
+    { transform:`translate(${dx}px,${dy}px)` }
+   ], { duration:880, fill:'forwards', easing:'cubic-bezier(.35,.06,.25,1)' });
   });
   const activeFlights = flights;
   await Promise.allSettled(activeFlights.map(animation => animation.finished));
+  if (current === session) {
+   papers.forEach((paper, index) => {
+    const landing = order[index];
+    paper.querySelector('.tet-seal-word').textContent = sealWords[landing];
+    envelopes[landing].append(paper);
+   });
+  }
   activeFlights.forEach(animation => animation.cancel());
  }
 
@@ -153,7 +163,7 @@ const Tet = (() => {
   envelopes[slot].dataset.selected = 'true';
   for (const [index, button] of envelopes.entries()) {
    if (index === slot) continue;
-   await new Promise(resolve => setTimeout(resolve, 740));
+   await new Promise(resolve => setTimeout(resolve, 900));
    if (current !== session) return;
    const label = money.format(values[index]) + ' vnđ';
    button.querySelector('.tet-note').textContent = label;
@@ -336,6 +346,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  const between = (min,max) => min + Math.random()*(max-min);
  const sprites = new Map();
  const reserved = {main:0, left:0, right:0};
+ let greeting = null;
  const upperCorners = [
   {lane:'left', x:.12, next:0},
   {lane:'right', x:.88, next:0}
@@ -382,7 +393,18 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    sumX+=x+dx;
    sumY+=y+dy;
   }
-  if(count>=4)letters.push([(sumX/count-300)/600,(sumY/count-54)/600]);
+  if(count>=4)letters.push([sumX/count,sumY/count]);
+ }
+
+ // Prepaint the separated sparks once. A single scaled draw animates the whole greeting.
+ const letterSheet=document.createElement('canvas');
+ letterSheet.width=600;
+ letterSheet.height=100;
+ const letterInk=letterSheet.getContext('2d');
+ for(const [index,[x,y]] of letters.entries()){
+  const size=index%5===0?5.4:4.6;
+  letterInk.globalAlpha=index%6===0?.73:1;
+  letterInk.drawImage(dot(palettes[0][index%3]),x-size/2,y-size/2,size,size);
  }
 
  function resize() {
@@ -390,6 +412,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   height=canvas.clientHeight;
   letterHeight=letterCanvas.clientHeight;
   bursts.length=0;
+  greeting=null;
   hadLetters=false;
   rockets.length=0;
   for(const lane of Object.keys(reserved))reserved[lane]=0;
@@ -397,7 +420,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   nextShow=tick;
   nextLow=tick+1050;
   nextSide=tick+750;
-  const scale=Math.min(1,Math.sqrt(525000/Math.max(1,width*height)));
+  const scale=Math.min(1,Math.sqrt(430000/Math.max(1,width*height)));
   for(const layer of [canvas,starsCanvas,letterCanvas]){
    layer.width=Math.round(width*scale);
    layer.height=Math.round(layer.clientHeight*scale);
@@ -413,8 +436,12 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  }
 
  function burst({x,y,kind,palette,size,layers,lane}) {
-  const lettering=kind==='text';
-  const dots=lettering?letters.map(([a,b])=>[a*size,b*size,0]):layers.flatMap(([count,scale],layer)=>{
+  paintDot(dot(palette[1]),x,y,Math.min(size*.62,66),.8);
+  if(kind==='text'){
+   greeting={x,y,size,age:0};
+   return;
+  }
+  const dots=layers.flatMap(([count,scale],layer)=>{
    const rotation=between(0,Math.PI*2);
    return Array.from({length:count},(_,i)=>{
     const angle=i/count*Math.PI*2+rotation;
@@ -426,15 +453,14 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
     return [dx,dy,layer];
    });
   });
-  const life=lettering?3100:between(1500,1950);
+  const life=between(1500,1950);
   const sparks=dots.map(([dx,dy,layer])=>{
-   const color=lettering?pick(palette):palette[layer % palette.length];
+   const color=palette[layer % palette.length];
    const phase=between(0,Math.PI*2);
    return {dx,dy,cos:Math.cos(phase),sin:Math.sin(phase),
-    radius:lettering?Math.max(2.4,size/125):between(10,12.8),sprite:dot(color)};
+    radius:between(10,12.8),sprite:dot(color)};
   });
-  bursts.push({x,y,life,age:0,lettering,lane,sparks});
-  paintDot(dot(palette[1]),x,y,Math.min(size*.62,66),.8);
+  bursts.push({x,y,life,age:0,lane,sparks});
  }
 
  function launch(kind,fx,fy,size,delay=0,palette=pick(palettes),lane='main'){
@@ -537,22 +563,31 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    group.age+=delta;
    const t=group.age/group.life;
    if(t>=1){
-    if(!group.lettering)reserved[group.lane]-=group.sparks.length;
+    reserved[group.lane]-=group.sparks.length;
     bursts.splice(i,1);
     continue;
    }
-   const {x,y,age,lettering,sparks}=group;
-   const expansion=1-Math.exp(-age/(lettering?166:660));
-   const baseY=y+t*t*(lettering?3:shellFall);
-   const fade=Math.min(1,(1-t)*(lettering?3.2:2.6));
+   const {x,y,age,sparks}=group;
+   const expansion=1-Math.exp(-age/660);
+   const baseY=y+t*t*shellFall;
+   const fade=Math.min(1,(1-t)*2.6);
    const wave=age/68;
    const cos=Math.cos(wave), sin=Math.sin(wave);
-   const target=lettering?lettersCtx:ctx;
-   if(lettering)hadLetters=true;
    for(const spark of sparks){
     const twinkle=.91+.09*(cos*spark.cos-sin*spark.sin);
     paintDot(spark.sprite,x+spark.dx*expansion,baseY+spark.dy*expansion,
-     spark.radius,fade*twinkle,target);
+     spark.radius,fade*twinkle);
+   }
+  }
+  if(greeting){
+   greeting.age+=delta;
+   const {x,y,size,age}=greeting;
+   if(age>=3100)greeting=null;
+   else {
+    const widthNow=size*(1-Math.exp(-age/166));
+    lettersCtx.globalAlpha=Math.min(1,(1-age/3100)*3.2)*(.92+.08*Math.sin(age/135));
+    lettersCtx.drawImage(letterSheet,x-widthNow/2,y-widthNow*.09,widthNow,widthNow/6);
+    hadLetters=true;
    }
   }
   ctx.globalAlpha=1;

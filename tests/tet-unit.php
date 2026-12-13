@@ -27,6 +27,12 @@ for($roll=1;$roll<=3;++$roll){
     $secretCount+=(int)tetPublic($result)['secret'];
 }
 check($secretCount===1,'Exactly one of the three manual roll outcomes contains the Secret');
+$misses=$initial;
+for($roll=0;$roll<3;++$roll){
+    $misses=tetApply($misses,'shuffle',$misses['revision'],null,fixtureRoll(2));
+    check(!tetPublic($misses)['secret'],'Three consecutive attempts can all miss');
+}
+check(tetPublic($misses)['remaining']===6,'Each miss consumes one of the nine attempts');
 $secret=tetApply($initial,'shuffle',1,null,fixtureRoll(1));
 check(tetPublic(tetApply($secret,'enter',null,null,fixtureRoll(3)))['secret'],'Entry only reorders an existing Secret');
 check(!tetPublic(tetApply($secret,'shuffle',$secret['revision'],null,fixtureRoll(2)))['secret'],'Manual shuffle can remove the Secret');
