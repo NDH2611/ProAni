@@ -6,6 +6,7 @@ const Tet = (() => {
  const modes = find('.tet-modes');
  const play = find('.tet-play');
  const result = find('.tet-result');
+ const rewardPaper = find('.tet-reveal');
  const grid = find('.tet-grid');
  const shuffle = find('.tet-shuffle');
  const retry = find('.tet-retry');
@@ -16,6 +17,7 @@ const Tet = (() => {
  const envelopes = [];
  let state, phase, busy, session = 0, stopSky = () => {};
  let flights = [];
+ let confetti = [];
 
  function paper() {
   const shell = document.createElement('span');
@@ -35,17 +37,14 @@ const Tet = (() => {
    button.type = 'button';
    button.className = 'tet-envelope';
    button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
-   const number = document.createElement('span');
-   number.className = 'tet-number';
-   number.textContent = String(slot + 1);
-   button.append(paper(), number);
+   button.append(paper());
    button.onclick = () => run('draw', slot);
    envelopes.push(button);
    grid.append(button);
   }
  }
  fillGrid();
- find('.tet-reveal').append(paper());
+ rewardPaper.append(paper());
  function setStatus(message = '') {
   status.textContent = message;
   status.hidden = !message;
@@ -62,7 +61,7 @@ const Tet = (() => {
   envelopes.forEach(button => { button.disabled = locked; });
   find('.tet-modes-back').disabled = locked;
   shuffle.disabled = locked || state?.remaining === 0;
-  shuffle.textContent = `Shuffle · ${state?.remaining ?? 9}/9`;
+  shuffle.textContent = `Lượt tráo còn ${state?.remaining ?? 9}/9`;
   find('.tet-secret').hidden = !state?.secret || phase !== 'play';
  }
 
@@ -95,7 +94,33 @@ const Tet = (() => {
   activeFlights.forEach(animation => animation.cancel());
  }
 
- async function revealOtherEnvelopes(values, slot, current) {
+ function celebrateSecret() {
+  if (!motionAllowed() || !screen.animate) return;
+  const colors = ['#ffd36d','#fff2c2','#e35369','#f6a6ad'];
+  const spread = Math.min(window.innerWidth * .5, 420);
+  const lift = Math.min(window.innerHeight * .75, 550);
+  confetti.forEach(animation => animation.cancel());
+  confetti = Array.from({length:34}, (_, index) => {
+   const piece = document.createElement('span');
+   piece.className = 'tet-confetti';
+   piece.setAttribute('aria-hidden','true');
+   piece.style.backgroundColor = colors[index % colors.length];
+   screen.append(piece);
+   const side = index % 2 ? -1 : 1;
+   const x = side * (35 + Math.random() * spread);
+   const y = lift * (.48 + Math.random() * .52);
+   const turn = side * (140 + Math.random() * 480);
+   const animation = piece.animate([
+    {transform:`translate3d(${side*18}px,0,0) rotate(0deg)`,opacity:1},
+    {transform:`translate3d(${x*.58}px,${-y}px,0) rotate(${turn}deg)`,opacity:1,offset:.45,easing:'ease-in'},
+    {transform:`translate3d(${x}px,${-y*.26}px,0) rotate(${turn*1.6}deg)`,opacity:0}
+   ],{duration:1800+Math.random()*460,delay:index%7*24,fill:'both'});
+   animation.finished.then(()=>piece.remove(),()=>piece.remove());
+   return animation;
+  });
+ }
+
+ async function revealOtherEnvelopes(values, slot, current, jackpot) {
   switchTo('reveal');
   setStatus('Đang mở tám bao còn lại…');
   envelopes[slot].dataset.selected = 'true';
@@ -108,7 +133,12 @@ const Tet = (() => {
    button.setAttribute('aria-label', `Bao số ${index + 1}, ${label}`);
    button.dataset.opened = 'true';
   }
-  await new Promise(resolve => setTimeout(resolve, 1100));
+  await new Promise(resolve => setTimeout(resolve, 850));
+  if (current === session && jackpot) {
+   envelopes[slot].dataset.golden = 'true';
+   setStatus('Trúng Secret!');
+   await new Promise(resolve => setTimeout(resolve, 950));
+  }
  }
 
  async function run(action, slot) {
@@ -125,12 +155,16 @@ const Tet = (() => {
    if (current !== session) return;
    if (response.claim) {
     state = response;
+    const jackpot = state.claim.amount === 599000;
     if (response.openedOthers) {
-     await revealOtherEnvelopes(response.openedOthers, slot, current);
+     await revealOtherEnvelopes(response.openedOthers, slot, current, jackpot);
      if (current !== session) return;
     }
     const amount = find('.tet-amount');
-    amount.textContent = money.format(state.claim.amount) + ' ₫';
+    const label = money.format(state.claim.amount) + ' ₫';
+    amount.textContent = label;
+    rewardPaper.querySelector('.tet-note').textContent = label;
+    result.dataset.golden = String(jackpot);
     amount.setAttribute('aria-live','polite');
     amount.tabIndex = -1;
     result.dataset.opening = String(action !== 'enter' && response.applied && motionAllowed());
@@ -144,6 +178,7 @@ const Tet = (() => {
     ? 'Đã tráo mệnh giá. Chọn một bao để mở.'
     : 'Bộ lì xì đã thay đổi hoặc đã hết lượt tráo. Hãy chọn lại.');
    switchTo(action === 'enter' ? 'modes' : 'play');
+   if (action === 'shuffle' && response.applied && response.secret) celebrateSecret();
   } catch (error) {
    if (current !== session) return;
    setStatus(error.status === 401
@@ -185,6 +220,7 @@ const Tet = (() => {
    envelopes.forEach((button, slot) => {
     delete button.dataset.selected;
     delete button.dataset.opened;
+    delete button.dataset.golden;
     button.querySelector('.tet-note').textContent = '';
     button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
    });
@@ -196,6 +232,8 @@ const Tet = (() => {
    ++session;
    flights.forEach(animation => animation.cancel());
    flights = [];
+   confetti.forEach(animation => animation.cancel());
+   confetti = [];
    stopSky();
    phase = null;
    busy = false;
@@ -223,7 +261,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
  const pick = list => list[Math.floor(Math.random()*list.length)];
  const between = (min,max) => min + Math.random()*(max-min);
  const sprites = new Map();
- const maxShellSparks = 420;
+ const maxShellSparks = 510;
  let shellSparks = 0;
  let width, height, letterHeight, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, meteorAt = 2200;
  let meteor;
@@ -307,18 +345,22 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
     return [dx,dy,layer];
    });
   });
-  const life=lettering?3000:between(1800,2200);
+  const life=lettering?3100:between(1500,1950);
   for(const [dx,dy,layer] of dots){
    const color=lettering?pick(palette):palette[layer % palette.length];
    particles.push({x,y,dx,dy,life,age:0,kind,phase:between(0,Math.PI*2),
-    radius:lettering?Math.max(2.1,size/142):between(8.5,10),sprite:dot(color)});
+    radius:lettering?Math.max(2.4,size/125):between(10,12.8),sprite:dot(color)});
   }
   paintDot(dot(palette[1]),x,y,Math.min(size*.62,66),.8);
  }
 
  function launch(kind,fx,fy,size,delay=0,palette=pick(palettes)){
   let x=width*fx, y=height*fy;
-  const layers=size<100?[[15,.37],[21,.68],[30,1]]:[[22,.34],[31,.65],[43,1]];
+  const layerCount=Math.floor(between(2,6));
+  const layers=Array.from({length:layerCount},(_,i)=>{
+   const radius=.24+.76*(i+1)/layerCount;
+   return [Math.round((size<100?33:58)*radius),radius];
+  });
   if(kind!=='text'){
    // Reserve enough particles before liftoff so a rocket always bursts on arrival.
    const count=layers.reduce((total,[amount])=>total+amount,0);
@@ -335,8 +377,10 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
  }
 
  function launchShow(){
-  const size=Math.min(width*.17,245);
-  for(const fx of [.22,.78])launch(pick(shells),fx,between(.23,.37),size,between(0,300));
+  const size=Math.min(width*.175,255);
+  for(const [i,fx] of [.36,.64,.50].entries()){
+   launch(pick(shells),fx,between(.29,.52),size*(i===2?.92:1),i*245);
+  }
   launch('text',.5,Math.max(58,Math.min(110,height*.13))/height,Math.min(width*.91,760),160,palettes[0]);
   for(const [fx,fy] of [[.09,.18],[.91,.18],[.11,.72],[.89,.72]])
    launch(pick(shells),fx,fy,size*.46,between(440,1040));
@@ -369,8 +413,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
 
   if(tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
   if(tick>=nextLow){
-   const fired=launch(pick(shells),between(.20,.80),between(.67,.85),Math.min(width*.16,185));
-   nextLow=tick+(fired?between(1100,1900):250);
+   const fired=launch(pick(shells),between(.35,.65),between(.65,.79),Math.min(width*.155,190));
+   nextLow=tick+(fired?between(880,1300):220);
   }
   if(tick>=meteorAt){
    meteor={x:width*between(.5,.9),y:height*between(.07,.20),age:0};
@@ -401,8 +445,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
    const textSpark=spark.kind==='text';
    const expansion=1-Math.exp(-spark.age/(textSpark?166:660));
    const fall=textSpark?3:shellFall;
-   const twinkle=.83+.17*Math.cos(spark.age/68+spark.phase);
-   const fade=Math.min(1,(1-t)*(textSpark?2.5:2.1));
+   const twinkle=.91+.09*Math.cos(spark.age/68+spark.phase);
+   const fade=Math.min(1,(1-t)*(textSpark?3.2:2.6));
    paintDot(spark.sprite,spark.x+spark.dx*expansion,spark.y+spark.dy*expansion+t*t*fall,
     spark.radius,fade*twinkle,textSpark?lettersCtx:ctx);
   }
