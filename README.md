@@ -12,7 +12,7 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 ### Cây điều ước Wish
 
-- Chọn màu giấy, viết lời ước hoặc thêm ảnh. Có thể treo tim trống. Chọn **Gấp nhanh** hoặc chơi **Minigame gấp tim**, rồi bấm **Treo điều ước**.
+- Chọn màu giấy, viết lời ước hoặc thêm ảnh. Có thể treo tim trống. Chọn **Gấp nhanh** hoặc chơi **Minigame gấp tim** theo 38 bước, rồi bấm **Treo điều ước**.
 - Bấm tim trên dây để mở hai cánh. Dải giấy trên dây hiện ảnh và chữ thu nhỏ. Hộp điều ước cho phép sửa nội dung, xem ảnh gốc hoặc xóa ảnh bằng nút **×** ở góc trên bên phải.
 - Bấm **Tâm nguyện đã được thực hiện!** để gỡ tim, rồi bấm **Lưu nội dung** để đồng bộ thay đổi với tài khoản còn lại.
 
@@ -20,6 +20,7 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.5.2 | Hoàn thiện 38 bước gấp tim, hiệu ứng lật và bóng theo lớp giấy. Căn thanh nút Wish ngang hàng với Tranh và Nhật ký. | [Ghi chú v1.0.5.2](docs/releases/v1.0.5.2.md) |
 | v1.0.5.1 | Ra mắt Wish với tim giấy tương tác, chế độ gấp nhanh và minigame, ảnh và lời ước dùng chung. | [Ghi chú v1.0.5.1](docs/releases/v1.0.5.1.md) |
 | v1.0.4 | Thêm hiệu ứng đường hầm ánh sáng sau khi xác nhận PIN, rồi mở màn hình chọn nội dung. | [Ghi chú v1.0.4](docs/releases/v1.0.4.md) |
 | v1.0.3 | Cửa đăng nhập có xích, vòng ma pháp, chìa khóa xoay theo trục lỗ khóa và hiệu ứng xoáy trên nền sao. | [Ghi chú v1.0.3](docs/releases/v1.0.3.md) |
