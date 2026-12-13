@@ -77,7 +77,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   font-variant-numeric: tabular-nums;
 }
 .tet-modes,.tet-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-secret-warning button,.tet-collect,.tet-next-year,.tet-return-result) {
+#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-secret-warning button,.tet-history button,.tet-collect,.tet-next-year,.tet-history-open) {
   border: 1px solid #ffca885e;
   border-radius: 12px;
   padding: 12px;
@@ -85,7 +85,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   color: #fff0d2;
   background: linear-gradient(#782134,#4b1029);
 }
-.tet-next-year,.tet-return-result { margin: 14px auto 0; }
+.tet-next-year,.tet-history-open { margin: 14px auto 0; }
 #tet .tet-collect {
   padding: 15px 28px;
   background: linear-gradient(#ffdb90,#eaa94f);
@@ -264,7 +264,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 .tet-result[data-centered=true] .tet-note { transform: none; }
 .tet-result[data-centered=true] .tet-flap { transform: none; z-index: 3; }
 
-.tet-secret-warning {
+.tet-secret-warning,.tet-history {
   width: min(90vw, 460px);
   padding: 24px;
   border: 1px solid #bb854c;
@@ -274,11 +274,39 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   background: #1c152c;
   box-shadow: 0 16px 36px #0504138c;
 }
-.tet-secret-warning::backdrop { background: #090713a8; }
-.tet-secret-warning h2 { margin: 0 0 12px; }
+.tet-secret-warning::backdrop,.tet-history::backdrop { background: #090713a8; }
+.tet-secret-warning h2,.tet-history h2 { margin: 0 0 12px; }
 .tet-secret-warning p { margin: 0 0 20px; font-size: 18px; }
 .tet-secret-warning form { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 #tet .tet-secret-warning button[value=cancel] { background: #302349; }
+.tet-history table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 18px;
+  font-size: clamp(15px, 4vw, 18px);
+}
+.tet-history :is(th,td) { padding: 10px 5px; border-bottom: 1px solid #bb85485e; }
+.tet-history td:last-child { white-space: nowrap; }
+.tet-history-envelope {
+  display: inline-block;
+  position: relative;
+  overflow: hidden;
+  width: 34px;
+  aspect-ratio: 1.6;
+  vertical-align: middle;
+  border: 1px solid #f6bd7e;
+  border-radius: 4px;
+  background: linear-gradient(145deg,#d9464e,#92172f);
+}
+.tet-history-envelope::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 46%;
+  background: linear-gradient(#ff8880,#b32139);
+  clip-path: polygon(0 0,100% 0,50% 100%);
+}
+.tet-history-envelope[data-golden=true] { background: linear-gradient(145deg,#ffdc80,#b77324); }
+.tet-history-envelope[data-golden=true]::before { background: linear-gradient(#fff0a9,#d08c2f); }
 
 .tet-constellations {
   position: absolute; inset: 0; pointer-events: none; overflow: hidden;

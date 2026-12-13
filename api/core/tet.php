@@ -20,6 +20,7 @@ function tetSchedule(?array $award, int $nowMs): array {
     if (TetCalendar::newYear($nextYear) <= $now) ++$nextYear;
     // This button always starts with a future Tết beyond the original award event.
     $nextYear = max(TET_FIRST_AWARD_YEAR + 1, $nextYear);
+    $claim = $award ? ['mode' => $award['claim_mode'], 'amount' => (int)$award['amount']] : null;
 
     return [
         'serverNow' => $nowMs,
@@ -28,7 +29,8 @@ function tetSchedule(?array $award, int $nowMs): array {
         'nextCountdownStartsAt' => TetCalendar::newYear($nextYear - 1) * 1000,
         'nextOpensAt' => TetCalendar::newYear($nextYear) * 1000,
         'nextYear' => $nextYear,
-        'claim' => $award ? ['mode' => $award['claim_mode'], 'amount' => (int)$award['amount']] : null,
+        'claim' => $claim,
+        'history' => $claim ? [['year' => TET_FIRST_AWARD_YEAR, 'amount' => $claim['amount']]] : [],
     ];
 }
 

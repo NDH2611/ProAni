@@ -16,7 +16,8 @@ const Tet = (() => {
  const clock = find('.tet-time');
  const collect = find('.tet-collect');
  const nextYear = find('.tet-next-year');
- const returnResult = find('.tet-return-result');
+ const historyDialog = find('.tet-history');
+ const historyRows = find('.tet-history-rows');
  const canvas = find('.tet-sky');
  const starsCanvas = find('.tet-stars');
  const letterCanvas = find('.tet-letter-sky');
@@ -25,6 +26,7 @@ const Tet = (() => {
  const sealWords = ['Trường','Sinh','Bất','Lão','Vạn','Sự','Tất','Thành','Công'];
  const envelopes = [];
  let state, phase, busy, timer, session = 0, sky, viewingNextYear = false;
+ let awards = [];
  let flights = [];
  let confetti = [];
 
@@ -81,7 +83,6 @@ const Tet = (() => {
   panel.dataset.phase = phase;
   countdown.hidden = phase !== 'countdown';
   collect.hidden = phase !== 'ready';
-  returnResult.hidden = !viewingNextYear;
   status.hidden = !status.textContent && phase !== 'play';
   modes.hidden = phase !== 'modes';
   play.hidden = phase !== 'play' && phase !== 'reveal';
@@ -123,10 +124,11 @@ const Tet = (() => {
   setStatus('Đang tải đồng hồ…');
   switchTo('loading');
   try {
-   const {countdownStartsAt, opensAt, nextCountdownStartsAt, nextOpensAt, nextYear, serverNow, claim} =
+   const {countdownStartsAt, opensAt, nextCountdownStartsAt, nextOpensAt, serverNow, claim, history} =
     await ProAniAuth.tetAction({action:'schedule'});
    if (current !== session || viewingNextYear !== next) return;
    setStatus();
+   awards = history;
    if (claim) state = {claim};
    if (claim && !next) {
     if (claim.mode === 'draw') placeSealSentence();
@@ -143,7 +145,6 @@ const Tet = (() => {
     collect.focus({preventScroll:true});
     return;
    }
-   clock.setAttribute('aria-label', next ? `Đếm ngược đến Tết ${nextYear}` : 'Thời gian đến giao thừa');
    switchTo('countdown');
    function update() {
     if (current !== session) return;
@@ -152,8 +153,7 @@ const Tet = (() => {
     const seconds = Math.ceil(remaining / 1000);
     const days = Math.floor(seconds / 86400);
     const digits = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
-    clock.textContent = (next ? `Tết ${nextYear} · ` : '') +
-     (days ? `${days} ngày ` : '') + digits.map(value=>String(value).padStart(2,'0')).join(':');
+    clock.textContent = (days ? `${days} ngày ` : '') + digits.map(value=>String(value).padStart(2,'0')).join(':');
     const pour = Math.max(0, 1 - remaining / sandDuration);
     countdown.style.setProperty('--tet-sand-level', pour);
     if (remaining > 0) {
@@ -438,10 +438,25 @@ const Tet = (() => {
   sealSentence.hidden = true;
   schedule(true);
  };
- returnResult.onclick = () => {
-  clearTimeout(timer);
-  viewingNextYear = false;
-  showAward(state.claim);
+ find('.tet-history-open').onclick = () => {
+  historyRows.replaceChildren();
+  for (const {year, amount} of awards) {
+   const row = historyRows.insertRow();
+   row.insertCell().textContent = year;
+   const icon = document.createElement('span');
+   icon.className = 'tet-history-envelope';
+   icon.dataset.golden = String(amount === 599000);
+   icon.setAttribute('role','img');
+   icon.setAttribute('aria-label', amount === 599000 ? 'Lì xì vàng' : 'Lì xì đỏ');
+   row.insertCell().append(icon);
+   row.insertCell().textContent = money.format(amount) + ' vnđ';
+  }
+  if (!awards.length) {
+   const empty = historyRows.insertRow().insertCell();
+   empty.colSpan = 3;
+   empty.textContent = 'Chưa nhận lì xì.';
+  }
+  historyDialog.showModal();
  };
  find('.tet-random').onclick = async () => {
   switchTo('play');
@@ -470,6 +485,7 @@ const Tet = (() => {
   enter() {
    ++session;
    state = null;
+   awards = [];
    phase = 'loading';
    sealSentence.hidden = true;
    envelopes.forEach((button, slot) => {
@@ -496,6 +512,7 @@ const Tet = (() => {
    phase = null;
    delete screen.dataset.shuffling;
    if (warning.open) warning.close('cancel');
+   if (historyDialog.open) historyDialog.close();
    busy = false;
   }
  };
