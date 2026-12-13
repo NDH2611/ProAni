@@ -1,0 +1,151 @@
+body[data-screen=tet] { background: #070b23; }
+body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
+#tet.screen.active {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-items: start;
+  min-height: 100dvh;
+  padding: clamp(62px, 10vh, 104px) 14px 72px;
+  overflow: clip;
+  color: #fff0d2;
+  background: radial-gradient(ellipse at 50% 96%,#32153c 0, transparent 57%),
+    radial-gradient(ellipse at 46% 19%,#16254e 0, transparent 59%),#070b23;
+}
+.tet-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tet-stage { position: relative; width: min(100%, 580px); text-align: center; }
+.tet-header p { margin: 0; font-size: 18px; letter-spacing: .22em; text-transform: uppercase; color: #ffd293; }
+.tet-header h1 {
+  font-size: clamp(42px, 8vw, 76px);
+  line-height: 1;
+  margin: 12px 0 28px;
+  text-shadow: 0 0 22px #ed90517a, 0 2px #4e201d;
+}
+.tet-panel {
+  position: relative;
+  border-radius: 22px;
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid #e9b36c60;
+  background: linear-gradient(153deg,#271b3de9,#120d24ed);
+  box-shadow: inset 0 1px #ffd59c30, 0 24px 72px #020310a1;
+}
+#tet [hidden] { display: none !important; }
+.tet-status { margin: 0 0 16px; color: #ffe6b7; font-size: 16px; }
+.tet-modes,.tet-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-back,.tet-popup-close) {
+  border: 1px solid #ffca885e;
+  border-radius: 12px;
+  padding: 12px;
+  font: bold 17px/1.25 'Times New Roman',Times,serif;
+  color: #fff0d2;
+  background: linear-gradient(#782134,#4b1029);
+}
+#tet .tet-fixed { background: linear-gradient(#ffdb90,#f2ba61); color: #481c22; }
+.tet-fixed strong { display: block; font-size: 23px; }
+#tet :is(.tet-back,.tet-modes-back) { background: #261a40; }
+#tet .tet-back {
+  position: absolute; z-index: 2; top: 22px; left: clamp(14px,4vw,46px);
+  width: 43px; height: 43px; padding: 0; font-size: 30px; line-height: 1;
+}
+#tet :is(.tet-modes button,.tet-actions button,.tet-envelope):disabled { cursor: default; }
+.tet-actions button:disabled { opacity: .65; }
+.tet-grid {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: clamp(8px,2vw,24px);
+  max-width: 470px;
+  margin: 0 auto 16px;
+  perspective: 650px;
+}
+#tet .tet-envelope {
+  overflow: visible;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  background: none;
+  border: 1px solid transparent;
+  padding: 4px min(1vw,8px);
+  box-shadow: none;
+  border-radius: 12px;
+  color: #ffe7b5;
+  transform-style: preserve-3d;
+}
+#tet .tet-envelope::before,#tet .tet-envelope::after { content: none; }
+#tet .tet-envelope:not(:disabled):hover { border-color: #ffc77e75; }
+.tet-number { font: 16px 'Times New Roman',Times,serif; }
+.tet-paper {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  max-width: 134px;
+  aspect-ratio: 1.6;
+  margin: auto;
+  border-radius: 6px;
+  background: linear-gradient(145deg,#861e33,#b5283b);
+  box-shadow: 0 7px 18px #090410ad, inset 0 1px #ffd479a6;
+  transform-style: preserve-3d;
+}
+.tet-pocket,.tet-flap,.tet-note,.tet-seal { position: absolute; }
+.tet-pocket {
+  inset: 0; border-radius: inherit; border: 1px solid #eab475a1;
+  background: linear-gradient(27deg,#941831,#d9464e 62%,#a21d37);
+  clip-path: polygon(0 13%,50% 64%,100% 13%,100% 100%,0 100%);
+  z-index: 2;
+}
+.tet-flap {
+  inset: 0 0 39%;
+  z-index: 3;
+  border-radius: 6px 6px 0 0;
+  border-top: 1px solid #ffe0a9;
+  background: linear-gradient(#fc6a66,#a62036);
+  clip-path: polygon(0 0,100% 0,100% 21%,53% 95%,50% 100%,47% 95%,0 21%);
+  transform-origin: top;
+}
+.tet-seal {
+  left: 50%; top: 54%; translate: -50% -50%; z-index: 4;
+  width: 30%; aspect-ratio: 1;
+  display: grid; place-items: center; border-radius: 50%;
+  font-size: clamp(11px,2.5vw,20px); color: #5a1b22;
+  background: linear-gradient(140deg,#ffe69b,#d78d36);
+  box-shadow: 0 2px 5px #4d0a22a0,inset 0 0 0 2px #fff19b69;
+}
+.tet-note {
+  inset: 11% 9% 8%; border: 1px solid #ffda91; border-radius: 4px;
+  background: repeating-linear-gradient(0deg,#ffe9b6 0 4px,#ffe0a2 4px 5px);
+}
+.tet-secret { color: #ffdf95; font-weight: bold; margin: 14px 0; }
+.tet-popup {
+  width: min(calc(100% - 28px), 420px);
+  padding: 42px 22px 20px;
+  border: 1px solid #f5b66f9c;
+  border-radius: 22px;
+  text-align: center;
+  color: #fff0d2;
+  background: radial-gradient(ellipse at 50% 35%,#7c3044,#27152f 77%);
+  box-shadow: 0 0 68px #f79d4570;
+}
+.tet-popup::backdrop { background: #080717b8; }
+#tet .tet-popup-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; padding: 0; font-size: 23px; }
+.tet-reveal,.tet-popup-reveal { width: min(100%,210px); margin: 32px auto 14px; perspective: 460px; }
+:is(.tet-reveal,.tet-popup-reveal) .tet-paper { max-width: none; }
+:is(.tet-result,.tet-popup) h2 { margin: 20px 0 8px; color: #ffdc9c; font-size: 21px; }
+.tet-amount,.tet-popup-amount { margin: 4px 0 18px; color: #ffe9af; font-size: clamp(34px,8vw,60px); font-weight: bold; }
+:is(.tet-reveal,.tet-popup-reveal) .tet-note { transform: translateY(-23%); }
+:is(.tet-reveal,.tet-popup-reveal) .tet-flap { transform: rotateX(160deg); }
+:is(.tet-reveal,.tet-popup-reveal) .tet-seal { opacity: 0; }
+.tet-popup[data-opening=true] .tet-paper { animation: tet-pop .84s cubic-bezier(.22,.65,.32,1) both; }
+.tet-popup[data-opening=true] .tet-flap { animation: tet-open .63s .25s ease-out both; }
+.tet-popup[data-opening=true] .tet-note { animation: tet-note-rise .58s .64s ease-out both; }
+.tet-popup[data-opening=true] .tet-seal { animation: tet-result-fade .25s .25s reverse both; }
+.tet-popup[data-opening=true] :is(h2,.tet-popup-amount) { animation: tet-result-fade .45s .78s ease-out both; }
+@keyframes tet-pop { from { transform: scale(.42) rotateX(-34deg) translateY(55px); } }
+@keyframes tet-open { from { transform: rotateX(0); } }
+@keyframes tet-note-rise { from { transform: translateY(0); } }
+@keyframes tet-result-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (max-width:390px) {
+  .tet-modes { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #tet * { animation: none !important; }
+}

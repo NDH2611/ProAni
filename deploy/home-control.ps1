@@ -36,6 +36,7 @@ try{
  $ports=@($config.services.gate.ports);if($ports.Count -ne 1 -or $ports[0].host_ip -ne '127.0.0.1' -or "$($ports[0].published)" -ne '18081'){throw 'Unsafe gate port'}
  try{
    DC up -d --build --wait --wait-timeout 180
+   DC exec -T web php -r "require 'api/core/database.php'; database()->exec(file_get_contents('/usr/local/share/proani/005_tet.sql'));"
    if(Test-Path -LiteralPath (Join-Path $root 'seed.json')){
      if(Test-Path (Join-Path $root 'ready.txt')){throw 'Unexpected seed; refuse duplicate import'}
      DC cp (Join-Path $root 'seed.json') 'web:/tmp/proani-home-seed.json'

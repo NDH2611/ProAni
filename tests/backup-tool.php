@@ -35,10 +35,21 @@ function backupVerify(string $dir,string $pass,?string $dest=null): int {
     foreach($m as $name=>$entry){if(!backupNameValid($name)||!preg_match('/^[a-f0-9]{32}$/D',$entry['id']??'')||!is_int($entry['size']??null)||$entry['size']<1||isset($seen[$entry['id']]))throw new RuntimeException('Invalid entry');$seen[$entry['id']]=true;$p=$dir.'/'.$entry['id'].'.enc';if(!is_file($p)||is_link($p)||!hash_equals((string)($entry['sha256']??''),hash_file('sha256',$p)))throw new RuntimeException('Missing or altered entry');$in=fopen($p,'rb');$out=null;try{if($dest!==null){$target=$dest.'/'.$name;if(!is_dir(dirname($target)))mkdir(dirname($target),0700,true);$out=fopen($target,'xb');if(!$out)throw new RuntimeException('Cannot extract');chmod($target,0600);}mediaDecrypt($in,$out,$key,$entry['size']);}finally{fclose($in);if(is_resource($out))fclose($out);}++$count;}
     sodium_memzero($key);return $count;
 }
+function backupDatabaseRows(PDO $pdo): array {
+    $rows = [];
+    foreach (['users', 'shared_books'] as $table) {
+        $rows[$table] = $pdo->query('SELECT * FROM '.$table)->fetchAll(PDO::FETCH_ASSOC);
+    }
+    $tetExists = $pdo->query("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='tet_draws'");
+    if ((int)$tetExists->fetchColumn() === 1) {
+        $rows['tet_draws'] = $pdo->query('SELECT * FROM tet_draws ORDER BY user_id')->fetchAll(PDO::FETCH_ASSOC);
+    }
+    return $rows;
+}
 function backupCreate(string $dir,string $pass): int {
     $root=dirname(__DIR__);$c=mediaConfig();$norm=fn($s)=>strtolower(str_replace('\\','/',$s));if(str_starts_with($norm($dir),$norm($c['dir']).'/')||$norm($dir)===$norm($c['dir']))throw new RuntimeException('Backup inside active media store');
     $lock=mediaLock($c);$pdo=database();$m=[];$salt=random_bytes(16);$key=backupKey($pass,$salt);
-    try{if(!mkdir($dir,0700))throw new RuntimeException('Cannot create backup folder');$pdo->beginTransaction();$db=[];foreach(['users','shared_books'] as $table)$db[$table]=$pdo->query('SELECT * FROM '.$table)->fetchAll(PDO::FETCH_ASSOC);$pdo->commit();
+    try{if(!mkdir($dir,0700))throw new RuntimeException('Cannot create backup folder');$pdo->beginTransaction();$db=backupDatabaseRows($pdo);$pdo->commit();
         backupString($dir,'database.json',json_encode($db,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE),$key,$m);
         foreach(['database.local.php','auth-date.local.php'] as $name)backupFile($dir,$name,$root.'/api/config/'.$name,$key,$m);
         $cfg=dirname($root,2).'/proani-private/media-config.json';backupFile($dir,'media-config.json',$cfg,$key,$m);

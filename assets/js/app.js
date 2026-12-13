@@ -2,11 +2,12 @@
 // Server authentication and versioned shared books; legacy IndexedDB stays untouched.
 const $=id=>document.getElementById(id);
 const entries=OCCASION_REGISTRY;
+const bookEntries=entries.filter(entry=>!entry.standalone);
 const art=[{date:'01/01/2026',title:'Tên tranh thứ nhất',message:'Lời nhắn dành cho bức tranh này.'},{date:'02/01/2026',title:'Tên tranh thứ hai',message:'Một kỷ niệm khác của chúng ta.'}];
 const diary=[{left:'Đây là trang nhật kí mẫu.\n\nNhững câu chuyện nhỏ, những ngày bình thường và những điều muốn giữ lại.',right:'Mỗi trang sách là một phần kỷ niệm.\n\nNội dung thực tế sẽ được lấy từ dữ liệu đã giải mã.'},{left:'Trang nhật kí tiếp theo.\n\nMột ngày đáng nhớ...',right:'Những điều chưa kể.\n\nĐây chỉ là nội dung minh họa.'}];
-const books={art,diary};for(const entry of entries){if(!books[entry.id])books[entry.id]=entry.initial?entry.initial():[entry.create()];}
+const books={art,diary};for(const entry of bookEntries){if(!books[entry.id])books[entry.id]=entry.initial?entry.initial():[entry.create()];}
 function currentItems(){return books[entries[choice].id];}
-const saveStates=new Map(entries.map(e=>[e.id,{dirty:false,revision:0,message:''}]));
+const saveStates=new Map(bookEntries.map(e=>[e.id,{dirty:false,revision:0,message:''}]));
 const activeId=()=>entries[choice].id;
 let saving=false,pendingPhotos=0;
 function hasDirty(){return pendingPhotos>0||[...saveStates.values()].some(s=>s.dirty);}
@@ -33,7 +34,7 @@ async function go(name){
    }finally{coverBusy=false;coverClosing=false;if(closing)resetBackground();else scheduleHeartLayout();resumeMotion();const target=opening?document.querySelector('.tool-back'):$('choice');target?.focus({preventScroll:true});}
  }else goImmediate(name);
 }
-function goImmediate(name){choiceEpoch++;choiceBusy=false;$('choice').disabled=false;$('choice').classList.remove('swap-out','swap-in');flipEpoch++;flipBusy=false;$('leftPage').inert=$('rightPage').inert=false;document.querySelectorAll('.flip-sheet').forEach(x=>x.remove());document.querySelector('.book-wrap').classList.remove('flipping');screen=name;document.body.dataset.screen=name;trail=[];conceal();document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='login'){resetLoginBoot();$('date').value='';renderSlots();}if(name==='occasion'){renderChoice();setTimeout(()=>{if(screen==='occasion'){getBooksReady().catch(()=>{});prepareBookMedia();warmSprites();}},100);}if(name==='book'){prepareBookMedia();renderBook();}refreshStatus();if(!coverClosing)resetBackground();last=0;clearLayer(tr);wakeRender();if(name==='book'&&!coverBusy)setTimeout(scheduleHeartLayout,400);requestAnimationFrame(()=>{if(coverBusy)return;const target=name==='login'?loginFocusTarget():name==='occasion'?$('choice'):name==='warning'?document.querySelector('#warning button'):document.querySelector('.tool-back');target?.focus({preventScroll:true});});}
+function goImmediate(name){if(screen==='tet'&&name!=='tet')leaveTet();choiceEpoch++;choiceBusy=false;$('choice').disabled=false;$('choice').classList.remove('swap-out','swap-in');flipEpoch++;flipBusy=false;$('leftPage').inert=$('rightPage').inert=false;document.querySelectorAll('.flip-sheet').forEach(x=>x.remove());document.querySelector('.book-wrap').classList.remove('flipping');screen=name;document.body.dataset.screen=name;trail=[];conceal();document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===name));if(name==='login'){resetLoginBoot();$('date').value='';renderSlots();}if(name==='occasion'){renderChoice();setTimeout(()=>{if(screen==='occasion'){getBooksReady().catch(()=>{});prepareBookMedia();warmSprites();}},100);}if(name==='book'){prepareBookMedia();renderBook();}if(name==='tet')enterTet();refreshStatus();if(!coverClosing)resetBackground();last=0;clearLayer(tr);wakeRender();if(name==='book'&&!coverBusy)setTimeout(scheduleHeartLayout,400);requestAnimationFrame(()=>{if(coverBusy)return;const target=name==='login'?loginFocusTarget():name==='occasion'?$('choice'):name==='warning'?document.querySelector('#warning button'):name==='tet'?document.querySelector('#tet .tet-back'):document.querySelector('.tool-back');target?.focus({preventScroll:true});});}
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
 let authStep='date';
 function authNotice(message=''){const el=$('authStatus');el.textContent=message;el.hidden=!message;}
@@ -55,7 +56,7 @@ $('unlock').addEventListener('submit',async e=>{e.preventDefault();if(loginBootS
 function renderChoice(){$('choiceIcon').textContent=entries[choice].icon;$('choiceName').textContent=entries[choice].name;$('dots').replaceChildren(...entries.map((_,i)=>{const s=document.createElement('span');if(i===choice)s.className='selected';return s;}));}
 let choiceBusy=false,choiceEpoch=0;
 function changeChoice(delta){if(coverBusy||choiceBusy||bookOpening||screen!=='occasion')return;const b=$('choice');const next=(choice+delta+entries.length)%entries.length;if(paused||reducedMotion.matches){choice=next;renderChoice();return;}choiceBusy=true;const token=++choiceEpoch;b.style.setProperty('--slide',delta>0?'38px':'-38px');b.classList.remove('switching','swap-in');b.classList.add('swap-out');b.disabled=true;setTimeout(()=>{if(token!==choiceEpoch)return;choice=next;renderChoice();b.classList.remove('swap-out');b.classList.add('swap-in');},135);setTimeout(()=>{if(token!==choiceEpoch)return;b.classList.remove('swap-out','swap-in');b.disabled=false;choiceBusy=false;resumeMotion();},380);}
-$('prevChoice').onclick=()=>changeChoice(-1);$('nextChoice').onclick=()=>changeChoice(1);$('choice').onclick=async()=>{if(bookOpening||choiceBusy||screen!=='occasion')return;bookOpening=true;const id=activeId(),button=$('choice');button.disabled=true;const old=$('choiceName').textContent;$('choiceName').textContent='Đang mở…';try{await getBooksReady().catch(()=>{});await refreshSharedBook(id);if(screen!=='occasion'||id!==activeId())return;page=0;go('book');}catch(e){alert(e.status===401?'Phiên đăng nhập đã hết hạn. Hãy khóa lại và đăng nhập lại.':'Không tải được nội dung dùng chung. Thử lại.');}finally{bookOpening=false;button.disabled=false;if(screen==='occasion')renderChoice();else $('choiceName').textContent=old;}};
+$('prevChoice').onclick=()=>changeChoice(-1);$('nextChoice').onclick=()=>changeChoice(1);$('choice').onclick=async()=>{if(bookOpening||choiceBusy||screen!=='occasion')return;if(entries[choice].standalone){go(entries[choice].standalone);return;}bookOpening=true;const id=activeId(),button=$('choice');button.disabled=true;const old=$('choiceName').textContent;$('choiceName').textContent='Đang mở…';try{await getBooksReady().catch(()=>{});await refreshSharedBook(id);if(screen!=='occasion'||id!==activeId())return;page=0;go('book');}catch(e){alert(e.status===401?'Phiên đăng nhập đã hết hạn. Hãy khóa lại và đăng nhập lại.':'Không tải được nội dung dùng chung. Thử lại.');}finally{bookOpening=false;button.disabled=false;if(screen==='occasion')renderChoice();else $('choiceName').textContent=old;}};
 function element(tag,text,cls){const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;}
 // Legacy IndexedDB is read only, used to initialize an empty shared book.
 let db;
@@ -87,13 +88,13 @@ async function refreshSharedBook(id,force=false){
  const result=await ProAniAuth.getBook(id);installSnapshot(id,result);
  state.dirty=false;state.message=result.rows===null?(id==='wishes'?'':'Chưa có dữ liệu chung — Lưu để đưa lên server'):'Đã đồng bộ';
 }
-function clearSharedBooks(){sharedRevisions.clear();sharedBaselines.clear();for(const e of entries){books[e.id]=structuredClone(originalBooks[e.id]);const state=saveStates.get(e.id);state.dirty=false;state.message='';state.revision++;}}
+function clearSharedBooks(){sharedRevisions.clear();sharedBaselines.clear();for(const e of bookEntries){books[e.id]=structuredClone(originalBooks[e.id]);const state=saveStates.get(e.id);state.dirty=false;state.message='';state.revision++;}}
 
 function getBooksReady(){
  if(!booksReady)booksReady=new Promise((resolve,reject)=>{
   const r=indexedDB.open('proani-preview-v2',1);
   r.onupgradeneeded=()=>r.result.createObjectStore('books');
-  r.onsuccess=()=>{db=r.result;const q=db.transaction('books').objectStore('books').get('data');q.onsuccess=()=>{const v=q.result;if(v){localBooks={};for(const entry of entries){const rows=v[entry.id];if(!entry.initial&&Array.isArray(rows)&&rows.length)localBooks[entry.id]=rows;}}resolve();};q.onerror=()=>reject(q.error);};r.onerror=()=>reject(r.error);
+  r.onsuccess=()=>{db=r.result;const q=db.transaction('books').objectStore('books').get('data');q.onsuccess=()=>{const v=q.result;if(v){localBooks={};for(const entry of bookEntries){const rows=v[entry.id];if(!entry.initial&&Array.isArray(rows)&&rows.length)localBooks[entry.id]=rows;}}resolve();};q.onerror=()=>reject(q.error);};r.onerror=()=>reject(r.error);
  });
  return booksReady;
 }

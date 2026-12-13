@@ -28,7 +28,7 @@ function incrementalSnapshot(string $dest,string $pass,array $sources,?string $p
 }
 function incrementalLocal(string $dest,string $pass,?string $previous):array {
     $root=dirname(__DIR__);$c=mediaConfig();$norm=fn($p)=>strtolower(str_replace('\\','/',$p));$d=$norm(realpath(dirname($dest)).'/'.basename($dest));$media=$norm(realpath($c['dir']));if($d===$media||str_starts_with($d,$media.'/'))throw new RuntimeException('Unsafe backup path');
-    $lock=mediaLock($c);try{$pdo=database();$pdo->beginTransaction();try{$db=[];foreach(['users','shared_books'] as $table)$db[$table]=$pdo->query('SELECT * FROM '.$table)->fetchAll(PDO::FETCH_ASSOC);$pdo->commit();}finally{if($pdo->inTransaction())$pdo->rollBack();}
+    $lock=mediaLock($c);try{$pdo=database();$pdo->beginTransaction();try{$db=backupDatabaseRows($pdo);$pdo->commit();}finally{if($pdo->inTransaction())$pdo->rollBack();}
         $sources=['database.json'=>['data'=>json_encode($db,JSON_THROW_ON_ERROR|JSON_UNESCAPED_UNICODE)]];foreach(['database.local.php','auth-date.local.php'] as $n)$sources[$n]=['file'=>$root.'/api/config/'.$n];$cfg=dirname($root,2).'/proani-private/media-config.json';$sources['media-config.json']=['file'=>$cfg];if(is_file(dirname($cfg).'/privacy-state.enc'))$sources['privacy-state.enc']=['file'=>dirname($cfg).'/privacy-state.enc'];
         foreach(new DirectoryIterator($c['dir']) as $f){if($f->isDot()||$f->getFilename()==='.lock')continue;$sources['media/'.$f->getFilename()]=['file'=>$f->getPathname()];}return incrementalSnapshot($dest,$pass,$sources,$previous);
     }finally{flock($lock,LOCK_UN);fclose($lock);}

@@ -6,7 +6,7 @@ const ProAniAuth = (() => {
         try {
             const headers={'Accept':'application/json'};
             if(method!=='GET'){headers['Content-Type']='application/json';headers['X-CSRF-Token']=csrf||'';}
-            const response=await fetch('api/v1/'+(path.startsWith('books/')?path:'auth/'+path),{method,headers,credentials:'same-origin',cache:'no-store',body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
+            const response=await fetch('api/v1/'+((path.startsWith('books/')||path==='tet/action')?path:'auth/'+path),{method,headers,credentials:'same-origin',cache:'no-store',body:data===undefined?undefined:JSON.stringify(data),signal:AbortSignal.timeout(15000)});
             let result;try{result=await response.json();}catch{throw new Error('Invalid server response');}
             if(!response.ok||!result.success){const error=new Error(result.message||'Request failed');error.status=response.status;error.retryAfter=Number(response.headers.get('Retry-After'))||0;throw error;}
             if(result.data?.csrf)csrf=result.data.csrf;
@@ -40,5 +40,5 @@ const ProAniAuth = (() => {
         const r=await fetch('api/v1/media/upload',{method:'POST',credentials:'same-origin',headers:{'X-CSRF-Token':csrf||''},body:form,signal:AbortSignal.timeout(180000)});
         const j=await r.json();if(!r.ok||!j.success)throw Object.assign(new Error(j.message),{status:r.status});return j.data.url;
     }
-    return {prepare,uploadMedia,getBook(id){return call('books/'+id);},saveBook(id,data){return post('books/'+id,data);},verifyDate(date){return post('date',{date});},login(username,password){return post('login',{username,password});},async logout(){await post('logout',{});csrf=null;},me(){return call('me');}};
+    return {prepare,uploadMedia,tetAction(data){return post('tet/action',data);},getBook(id){return call('books/'+id);},saveBook(id,data){return post('books/'+id,data);},verifyDate(date){return post('date',{date});},login(username,password){return post('login',{username,password});},async logout(){await post('logout',{});csrf=null;},me(){return call('me');}};
 })();

@@ -7,6 +7,7 @@ COPY --chown=root:root index.html .htaccess ./
 COPY --chown=root:root assets/ ./assets/
 COPY --chown=root:root api/ ./api/
 COPY deploy/apache.conf /etc/apache2/sites-available/000-default.conf
+COPY database/005_tet.sql /usr/local/share/proani/005_tet.sql
 COPY deploy/php.ini /usr/local/etc/php/conf.d/proani.ini
 RUN mkdir -p /srv/xampp/proani-private /srv/xampp/htdocs/ProAni/api/config \
  && install -d -m 0750 -o root -g www-data /run/proani-locks \
