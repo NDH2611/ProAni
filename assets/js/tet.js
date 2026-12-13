@@ -447,7 +447,7 @@ const Tet = (() => {
     button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
    });
    busy = false;
-   sky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>busy, ()=>screen.dataset.shuffling==='true');
+   sky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>phase==='reveal'||phase==='center');
    refreshTetConstellations();
    schedule();
   },
@@ -470,7 +470,7 @@ const Tet = (() => {
 function enterTet() { Tet.enter(); }
 function leaveTet() { Tet.leave(); }
 
-function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing, isShuffling) {
+function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing) {
  const ctx = canvas.getContext('2d');
  const starsCtx = starsCanvas.getContext('2d');
  const lettersCtx = letterCanvas.getContext('2d');
@@ -490,8 +490,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  const pick = list => list[Math.floor(Math.random()*list.length)];
  const between = (min,max) => min + Math.random()*(max-min);
  const sprites = new Map();
- const reserved = {main:0, left:0, right:0, shuffle:0, finale:0};
- let greeting = null, finale = null, nextShuffle = 0, wasShuffling = false;
+ const reserved = {main:0, left:0, right:0, finale:0};
+ let greeting = null, finale = null;
  const upperCorners = [
   {lane:'left', x:.12, next:0},
   {lane:'right', x:.88, next:0}
@@ -573,7 +573,6 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   nextShow=tick;
   nextLow=tick+1050;
   nextSide=tick+750;
-  nextShuffle=tick;
   if (finale) finale.start = null;
   const scale=Math.min(1,Math.sqrt(430000/Math.max(1,width*height)));
   for(const layer of [starsCanvas,letterCanvas]){
@@ -651,10 +650,9 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   raf=requestAnimationFrame(draw);
   if(lastSample!==undefined) frameInterval=.86*frameInterval+.14*Math.min(60,now-lastSample);
   lastSample=now;
-  const shuffling=isShuffling();
-  const foregroundBusy=isRevealing();
-  const lightMode=shuffling||foregroundBusy||frameInterval>22;
-  if(now-(last??-Infinity)<(shuffling?55:lightMode?53:32))return;
+  const revealing=isRevealing();
+  const lightMode=revealing||frameInterval>22;
+  if(now-(last??-Infinity)<(lightMode?53:32))return;
   const delta=Math.min(80,now-(last??now));
   last=now;
   if(!allowMotion()){
@@ -670,7 +668,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   }
   wasMoving=true;
   tick+=delta;
-  if(!lowResolution&&!shuffling&&!finale&&tick>900&&frameInterval>23){
+  if(!lowResolution&&!finale&&tick>900&&frameInterval>23){
    lowResolution=true;
    sizeFireworkCanvas(405000);
   }
@@ -679,13 +677,6 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   if(hadLetters)lettersCtx.clearRect(0,0,width,letterHeight);
   hadLetters=false;
 
-  if(shuffling&&!wasShuffling)nextShuffle=tick;
-  wasShuffling=shuffling;
-  if(shuffling&&tick>=nextShuffle){
-   const fx=side++%2===0?.16:.84;
-   const fired=launch(pick(shells),fx,between(.19,.39),Math.min(width*.1,94),0,pick(palettes),'shuffle',2);
-   nextShuffle=tick+(fired?1500:220);
-  }
   if(finale){
    if(finale.start===null){
     finale.start=tick;
@@ -699,11 +690,11 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    }
   }
   for(const corner of upperCorners){
-   if(foregroundBusy||shuffling||finale||tick<corner.next)continue;
+   if(revealing||finale||tick<corner.next)continue;
    const fired=launch(pick(shells),corner.x,between(.12,.21),Math.min(width*.082,95),0,pick(palettes),corner.lane);
    corner.next=tick+(fired?between(1750,2450):160);
   }
-  if(!foregroundBusy&&!shuffling&&!finale&&tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
+  if(!revealing&&!finale&&tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
   if(!lightMode&&!finale&&tick>=nextLow){
    const fired=launch(pick(shells),between(.35,.65),between(.65,.79),Math.min(width*.155,190));
    nextLow=tick+(fired?between(690,1090):180);
@@ -714,7 +705,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    if(fired)side++;
    nextSide=tick+(fired?between(880,1420):200);
   }
-  if(!shuffling&&tick>=meteorAt){
+  if(tick>=meteorAt){
    meteor={x:width*between(.5,.9),y:height*between(.07,.20),age:0};
    meteorAt=tick+between(5400,9000);
   }
@@ -731,7 +722,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    const rocket=rockets[i];rocket.age+=delta;
    if(rocket.age<0)continue;
    const p=Math.min(1,rocket.age/rocket.duration);
-   for(let trail=shuffling?1:3;trail>=0;trail--){
+   for(let trail=3;trail>=0;trail--){
     const step=Math.max(0,p-trail*.023);
     paintDot(rocket.sprite,rocket.fromX+(rocket.x-rocket.fromX)*step,
      rocket.fromY+(rocket.y-rocket.fromY)*(1-(1-step)**1.55),11-trail*1.7,.95/(trail+1));
@@ -750,7 +741,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    if(!atlas.naturalWidth)continue;
    const {x,y,age,size,column,row}=group;
    const fade=Math.min(1,(1-t)*2.6);
-   for(let trail=shuffling?0:2;trail>=0;trail--){
+   for(let trail=2;trail>=0;trail--){
     const at=age-trail*108;
     if(at<=0)continue;
     const radius=size*(1-Math.exp(-at/660));

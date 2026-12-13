@@ -26,6 +26,7 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.6.2 | Giấy tiền hiện trong miệng bao chữ V, pháo hoa giữ nhịp lúc tráo và hai lựa chọn nhận lì xì được căn lại. | [Ghi chú v1.0.6.2](docs/releases/v1.0.6.2.md) |
 | v1.0.6.1 | Cát giảm theo tỷ lệ thời gian còn lại, chỉnh giấy tiền của tám bao đối chiếu và sửa build Docker Home. | [Ghi chú v1.0.6.1](docs/releases/v1.0.6.1.md) |
 | v1.0.6 | Occasion Tết, đồng hồ cát giao thừa, chín bao lì xì và kết quả lưu theo tài khoản. | [Ghi chú v1.0.6](docs/releases/v1.0.6.md) |
 | v1.0.5.2 | Hoàn thiện 38 bước gấp tim, hiệu ứng lật và bóng theo lớp giấy. Căn thanh nút Wish ngang hàng với Tranh và Nhật ký. | [Ghi chú v1.0.5.2](docs/releases/v1.0.5.2.md) |

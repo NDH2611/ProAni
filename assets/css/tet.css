@@ -16,6 +16,7 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 .tet-letter-sky { height: min(25vh, 200px); }
 .tet-stage { position: relative; width: min(calc(100vw - 28px), 580px); text-align: center; }
 .tet-panel { position: relative; padding: 0 clamp(6px, 2vw, 18px); }
+.tet-panel:is([data-phase=ready],[data-phase=modes]) { padding-top: clamp(54px, 15vh, 146px); }
 .tet-panel :is(.tet-status,.tet-secret,.tet-result) {
   text-shadow: 0 1px 4px #090412, 0 0 12px #160d31;
 }
@@ -61,7 +62,6 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 }
 .tet-next-year,.tet-return-result { margin: 14px auto 0; }
 #tet .tet-collect {
-  margin-top: clamp(54px, 15vh, 146px);
   padding: 15px 28px;
   background: linear-gradient(#ffdb90,#eaa94f);
   color: #481c22;
@@ -90,7 +90,6 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   gap: clamp(20px, 2.2vw, 30px);
   max-width: 470px;
   margin: 0 auto 25px;
-  perspective: 650px;
 }
 #tet .tet-envelope {
   overflow: visible;
@@ -103,7 +102,6 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   box-shadow: none;
   border-radius: 12px;
   color: #ffe7b5;
-  transform-style: preserve-3d;
 }
 #tet .tet-envelope::before,#tet .tet-envelope::after { content: none; }
 #tet .tet-envelope:not(:disabled):hover { border-color: #ffc77e75; }
@@ -118,7 +116,6 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   border-radius: 6px;
   background: linear-gradient(145deg,#861e33,#b5283b);
   box-shadow: 0 7px 18px #090410ad, inset 0 1px #ffd479a6;
-  transform-style: preserve-3d;
 }
 .tet-pocket,.tet-flap,.tet-note,.tet-seal { position: absolute; }
 .tet-pocket {
@@ -139,6 +136,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 .tet-seal {
   left: 50%; top: 54%; translate: -50% -50%; z-index: 4;
   width: 37%; aspect-ratio: 1;
+  pointer-events: none;
   display: grid; place-items: center; border-radius: 50%;
   font: bold clamp(7px, 1.35vw, 13px)/1 'Times New Roman',Times,serif;
   white-space: nowrap; color: #5a1b22;
@@ -200,12 +198,12 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   display: grid;
   place-items: start center;
   z-index: 1;
-  padding-top: 4px;
+  padding-top: 3px;
   color: #652534;
   font: bold clamp(8px, 2.5vw, 15px)/1 'Times New Roman',Times,serif;
   text-shadow: none;
   white-space: nowrap;
-  transform: translateY(max(-70%, -38px));
+  transform: translateY(-25%);
   animation: tet-note-rise .34s 1.04s ease-out both;
 }
 .tet-envelope[data-opened] .tet-flap { z-index: 0; transform: rotateX(160deg); animation: tet-open .30s .78s ease-out both; }
