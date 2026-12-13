@@ -16,10 +16,17 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 - Bấm tim trên dây để mở hai cánh. Dải giấy trên dây hiện ảnh và chữ thu nhỏ. Hộp điều ước cho phép sửa nội dung, xem ảnh gốc hoặc xóa ảnh bằng nút **×** ở góc trên bên phải.
 - Bấm **Tâm nguyện đã được thực hiện!** để gỡ tim, rồi bấm **Lưu nội dung** để đồng bộ thay đổi với tài khoản còn lại.
 
+### Occasion Tết
+
+- Tết Đinh Mùi mở lúc **00:00 ngày 06/02/2027**, giờ Việt Nam. Đồng hồ cát dùng mốc tuyệt đối do máy chủ cung cấp. Sau khi Docker khởi động lại, trang tính thời gian còn lại theo đồng hồ hệ thống đã đồng bộ của Windows.
+- Mỗi tài khoản nhận thưởng một lần, bằng cách nhận chắc **250.000 vnđ** hoặc mở một trong chín bao. Mỗi lượt tráo thủ công có xác suất độc lập **1/3** xuất hiện bao Secret **599.000 vnđ**, tối đa chín lượt. Đăng nhập lại vẫn thấy kết quả đã lưu trong MariaDB.
+- Sau khi nhận thưởng, nút **Countdown Tết năm sau** đếm đến **00:00 ngày 26/01/2028**, giờ Việt Nam. Màn này giữ kết quả Tết 2027 để xem lại.
+
 ### Lịch sử phiên bản
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.6 | Occasion Tết, đồng hồ cát giao thừa, chín bao lì xì và kết quả lưu theo tài khoản. | [Ghi chú v1.0.6](docs/releases/v1.0.6.md) |
 | v1.0.5.2 | Hoàn thiện 38 bước gấp tim, hiệu ứng lật và bóng theo lớp giấy. Căn thanh nút Wish ngang hàng với Tranh và Nhật ký. | [Ghi chú v1.0.5.2](docs/releases/v1.0.5.2.md) |
 | v1.0.5.1 | Ra mắt Wish với tim giấy tương tác, chế độ gấp nhanh và minigame, ảnh và lời ước dùng chung. | [Ghi chú v1.0.5.1](docs/releases/v1.0.5.1.md) |
 | v1.0.4 | Thêm hiệu ứng đường hầm ánh sáng sau khi xác nhận PIN, rồi mở màn hình chọn nội dung. | [Ghi chú v1.0.4](docs/releases/v1.0.4.md) |
@@ -106,6 +113,7 @@ Chạy tại thư mục gốc bằng Node.js. Nếu đã cài PHP có Sodium và
 node .\deploy\passkey-production\policy-test.mjs
 node .\deploy\passkey-production\totp-test.mjs
 php .\tests\media-unit.php
+php .\tests\tet-unit.php
 ```
 
 Trên Home Server, thử đăng nhập qua link HTTPS bằng từng tài khoản và tải thử một ảnh cùng một đoạn voice. Khi khách chưa có phiên Gateway, yêu cầu trang được chuyển về cửa đăng nhập và yêu cầu API bị từ chối. Khi phục hồi dữ liệu, dùng runtime riêng để kiểm tra trước khi chuyển sang nguồn ghi mới.

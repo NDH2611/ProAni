@@ -51,7 +51,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   font-variant-numeric: tabular-nums;
 }
 .tet-modes,.tet-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-secret-warning button,.tet-collect) {
+#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-secret-warning button,.tet-collect,.tet-next-year,.tet-return-result) {
   border: 1px solid #ffca885e;
   border-radius: 12px;
   padding: 12px;
@@ -59,6 +59,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   color: #fff0d2;
   background: linear-gradient(#782134,#4b1029);
 }
+.tet-next-year,.tet-return-result { margin: 14px auto 0; }
 #tet .tet-collect {
   margin-top: clamp(54px, 15vh, 146px);
   padding: 15px 28px;
@@ -81,7 +82,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 }
 #tet :is(.tet-modes button,.tet-actions button,.tet-envelope):disabled { cursor: default; }
 .tet-actions button:disabled { opacity: .65; }
-.tet-play:has(.tet-seal-orbit) .tet-actions { visibility: hidden; }
+#tet[data-shuffling=true] .tet-actions { visibility: hidden; }
 .tet-grid {
   position: relative;
   display: grid;
@@ -203,7 +204,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   color: #652534;
   font: bold clamp(9px, 2.7vw, 15px)/1 'Times New Roman',Times,serif;
   white-space: nowrap;
-  transform: translateY(-34%);
+  transform: translateY(-54%);
   animation: tet-note-rise .34s 1.04s ease-out both;
 }
 .tet-envelope[data-opened] .tet-flap { z-index: 0; transform: rotateX(160deg); animation: tet-open .30s .78s ease-out both; }
@@ -223,7 +224,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   font: bold clamp(17px, 4vw, 23px)/1 'Times New Roman',Times,serif;
   color: #652534;
   text-shadow: none;
-  transform: translateY(-23%);
+  transform: translateY(-49%);
   z-index: 1;
 }
 .tet-reveal .tet-flap { transform: rotateX(160deg); z-index: 0; }
@@ -233,7 +234,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 .tet-result[data-opening=true] .tet-flap { animation: tet-open .55s .78s ease-out both; }
 .tet-result[data-opening=true] .tet-note { animation: tet-note-rise .55s 1.22s ease-out both; }
 .tet-result[data-opening=true] .tet-seal { opacity: 1; }
-.tet-result[data-opening=true] :is(h2,.tet-amount) { animation: tet-result-fade .45s 1.34s ease-out both; }
+.tet-result[data-opening=true] :is(h2,.tet-amount,.tet-next-year) { animation: tet-result-fade .45s 1.77s ease-out both; }
 .tet-confetti {
   position: fixed;
   bottom: 0;
@@ -252,13 +253,12 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   background: linear-gradient(27deg,#96530d,#ffd979 62%,#ca8d2c);
 }
 [data-golden=true] .tet-flap { background: linear-gradient(#fff1ac,#d7962d); }
-.tet-result[data-centered=true] :is(h2,.tet-amount) { visibility: hidden; }
+.tet-result[data-centered=true] :is(h2,.tet-amount,.tet-next-year) { visibility: hidden; }
 .tet-result[data-centered=true] .tet-reveal { animation: none; }
 .tet-result[data-centered=true] .tet-note { transform: none; }
 .tet-result[data-centered=true] .tet-flap { transform: none; z-index: 3; }
 .tet-result[data-centered=true] .tet-seal { opacity: 1; }
 
-#tet[data-shuffling=true] :is(.tet-constellations, .tet-constellations *) { animation-play-state: paused; }
 .tet-secret-warning {
   width: min(90vw, 460px);
   padding: 24px;
@@ -277,6 +277,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 
 .tet-constellations {
   position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  contain: paint;
   opacity: 0; animation: tet-constellation 16s linear infinite;
 }
 .tet-constellation {

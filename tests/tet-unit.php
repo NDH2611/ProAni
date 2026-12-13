@@ -9,6 +9,12 @@ function fixtureRoll(int $secret): Closure {
     return static fn(int $min, int $max): int => $min === 1 && $max === 3 ? $secret : $max;
 }
 $empty=['revision'=>0,'used'=>0,'deck'=>[],'mode'=>null,'amount'=>null];
+$opens = strtotime('2027-02-05 17:00:00 UTC');
+$nextOpens = strtotime('2028-01-25 17:00:00 UTC');
+check(tetSecondsUntilOpen($opens - 1) === 1 && tetSecondsUntilOpen($opens) === 0,'Opening uses midnight in Viet Nam');
+$schedule = tetSchedule(['claim_mode'=>'draw','amount'=>'599000'], ($opens + 1) * 1000);
+check($schedule['opensAt'] === $opens * 1000 && $schedule['nextOpensAt'] === $nextOpens * 1000,'Both dates are fixed across restarts');
+check($schedule['serverNow'] === ($opens + 1) * 1000 && $schedule['claim'] === ['mode'=>'draw','amount'=>599000],'Schedule returns only the saved award');
 $initial=tetApply($empty,'enter',null,null,fixtureRoll(1));
 check(count($initial['deck'])===9,'Initial deck size');
 $unique=array_values(array_unique($initial['deck']));
@@ -48,6 +54,8 @@ check(!isset(tetActionResult($claim,$claim,'draw',1)['openedOthers']),'Rejected 
 check(!isset(tetActionResult($empty,$initial,'enter',null)['openedOthers']),'No values before claiming');
 check($claim['amount']===$played['deck'][0],'Selected slot is authoritative');
 check(tetApply($claim,'fixed',$claim['revision'],null)===$claim,'A claim blocks any second redemption');
+check(tetApply($claim,'draw',$claim['revision'],1)===$claim,'A claim blocks a second envelope');
+check(tetApply($claim,'shuffle',$claim['revision'],null)===$claim,'A claim blocks reshuffling');
 check(tetApply($claim,'enter',null,null)===$claim,'Reentry returns the same award');
 $second=tetApply($initial,'fixed',$initial['revision'],null);
 check(tetPublic($second)['claim']===['mode'=>'fixed','amount'=>250000],'Second account and fixed award');

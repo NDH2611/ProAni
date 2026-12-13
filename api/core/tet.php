@@ -5,9 +5,19 @@ const TET_VALUES = [7000, 9000, 59000, 99000, 199000, 299000, 399000, 499000];
 const TET_SECRET = 599000;
 const TET_SHUFFLE_LIMIT = 9;
 const TET_OPENS_AT = '2027-02-06T00:00:00+07:00';
+const TET_NEXT_OPENS_AT = '2028-01-26T00:00:00+07:00';
 
 function tetSecondsUntilOpen(?int $now = null): int {
     return max(0, (new DateTimeImmutable(TET_OPENS_AT))->getTimestamp() - ($now ?? time()));
+}
+
+function tetSchedule(?array $award, int $nowMs): array {
+    return [
+        'serverNow' => $nowMs,
+        'opensAt' => (new DateTimeImmutable(TET_OPENS_AT))->getTimestamp() * 1000,
+        'nextOpensAt' => (new DateTimeImmutable(TET_NEXT_OPENS_AT))->getTimestamp() * 1000,
+        'claim' => $award ? ['mode' => $award['claim_mode'], 'amount' => (int)$award['amount']] : null,
+    ];
 }
 
 function tetDeck(bool $manual, ?callable $roll = null): array {

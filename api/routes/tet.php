@@ -11,7 +11,9 @@ function tetActionHandler(): never {
     $action = $request['action'] ?? null;
     $seconds = tetSecondsUntilOpen();
     if ($action === 'schedule') {
-        successResponse(['remainingSeconds' => $seconds]);
+        $award = database()->prepare('SELECT claim_mode, amount FROM tet_draws WHERE user_id=? AND amount IS NOT NULL');
+        $award->execute([$uid]);
+        successResponse(tetSchedule($award->fetch() ?: null, (int)(microtime(true)*1000)));
     }
     $revision = $request['revision'] ?? null;
     $slot = $request['slot'] ?? null;

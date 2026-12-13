@@ -15,13 +15,15 @@ const Tet = (() => {
  const countdown = find('.tet-countdown');
  const clock = find('.tet-time');
  const collect = find('.tet-collect');
+ const nextYear = find('.tet-next-year');
+ const returnResult = find('.tet-return-result');
  const canvas = find('.tet-sky');
  const starsCanvas = find('.tet-stars');
  const letterCanvas = find('.tet-letter-sky');
  const money = new Intl.NumberFormat('vi-VN');
  const sealWords = ['Trường','Sinh','Bất','Lão','Vạn','Sự','Tất','Thành','Công'];
  const envelopes = [];
- let state, phase, busy, timer, session = 0, sky;
+ let state, phase, busy, timer, session = 0, sky, viewingNextYear = false;
  let flights = [];
  let confetti = [];
 
@@ -83,6 +85,7 @@ const Tet = (() => {
   panel.dataset.phase = phase;
   countdown.hidden = phase !== 'countdown';
   collect.hidden = phase !== 'ready';
+  returnResult.hidden = !viewingNextYear;
   status.hidden = !status.textContent && phase !== 'play';
   modes.hidden = phase !== 'modes';
   play.hidden = phase !== 'play' && phase !== 'reveal';
@@ -103,34 +106,63 @@ const Tet = (() => {
   render();
  }
 
- async function schedule() {
+ function showAward(claim, animate = false) {
+  const amount = find('.tet-amount');
+  const label = money.format(claim.amount) + ' vnđ';
+  amount.textContent = label;
+  rewardPaper.querySelector('.tet-note').textContent = label;
+  result.dataset.golden = String(claim.amount === 599000);
+  amount.setAttribute('aria-live','polite');
+  amount.tabIndex = -1;
+  result.dataset.opening = String(animate);
+  setStatus();
+  switchTo('result');
+  amount.focus({preventScroll:true});
+ }
+
+ async function schedule(next = false) {
+  clearTimeout(timer);
+  viewingNextYear = next;
   const current = session;
   setStatus('Đang tải đồng hồ…');
   switchTo('loading');
   try {
-   const {remainingSeconds} = await ProAniAuth.tetAction({action:'schedule'});
+   const {opensAt, nextOpensAt, serverNow, claim} = await ProAniAuth.tetAction({action:'schedule'});
    if (current !== session) return;
    setStatus();
-   if (remainingSeconds === 0) {
+   if (claim) state = {claim};
+   if (claim && !next) {
+    showAward(claim);
+    return;
+   }
+   const deadline = next ? nextOpensAt : opensAt;
+   const wallStart = Date.now();
+   const monotonicStart = performance.now();
+   const duration = Math.max(0, deadline - serverNow);
+   if (duration === 0 && !next) {
     switchTo('ready');
     collect.focus({preventScroll:true});
     return;
    }
-   const duration = remainingSeconds * 1000;
-   const deadline = performance.now() + duration;
    switchTo('countdown');
    function update() {
     if (current !== session) return;
-    const remaining = Math.max(0, deadline - performance.now());
+    const elapsed = Math.max(Date.now() - wallStart, performance.now() - monotonicStart);
+    const remaining = Math.max(0, deadline - serverNow - elapsed);
     const seconds = Math.ceil(remaining / 1000);
     const days = Math.floor(seconds / 86400);
     const digits = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
     clock.textContent = (days ? `${days} ngày ` : '') + digits.map(value=>String(value).padStart(2,'0')).join(':');
     // Turn over the visual sand level every minute during the long wait.
-    const pour = Math.min(1, 1 - (remaining % 60000 || 60000) / Math.min(duration, 60000));
+    const cycle = Math.min(duration, 60000);
+    const pour = remaining === 0 ? 1 : 1 - (remaining % 60000 || 60000) / cycle;
     countdown.style.setProperty('--tet-sand-level', Math.max(0, pour));
     if (remaining > 0) {
      timer = setTimeout(update, remaining % 1000 || 1000);
+     return;
+    }
+    if (next) {
+     clock.textContent = 'Đã đến Tết 2028';
      return;
     }
     switchTo('finale');
@@ -347,17 +379,7 @@ const Tet = (() => {
      await centerChosenEnvelope(slot, jackpot, current);
      if (current !== session) return;
     }
-    const amount = find('.tet-amount');
-    const label = money.format(state.claim.amount) + ' vnđ';
-    amount.textContent = label;
-    rewardPaper.querySelector('.tet-note').textContent = label;
-    result.dataset.golden = String(jackpot);
-    amount.setAttribute('aria-live','polite');
-    amount.tabIndex = -1;
-    result.dataset.opening = String(action !== 'enter' && response.applied && motionAllowed());
-    setStatus();
-    switchTo('result');
-    amount.focus({preventScroll:true});
+    showAward(state.claim, action !== 'enter' && response.applied && motionAllowed());
     return;
    }
    state = response;
@@ -384,6 +406,12 @@ const Tet = (() => {
 
  find('.tet-fixed').onclick = () => run('fixed');
  collect.onclick = () => { switchTo('loading'); run('enter'); };
+ nextYear.onclick = () => schedule(true);
+ returnResult.onclick = () => {
+  clearTimeout(timer);
+  viewingNextYear = false;
+  showAward(state.claim);
+ };
  find('.tet-random').onclick = async () => {
   switchTo('play');
   setStatus('Chọn một bao để mở.');
@@ -405,7 +433,7 @@ const Tet = (() => {
  warning.addEventListener('close', () => {
   if (warning.returnValue === 'confirm' && phase === 'play') run('shuffle');
  });
- retry.onclick = () => state ? run('enter') : schedule();
+ retry.onclick = () => schedule(viewingNextYear);
 
  return {
   enter() {
@@ -457,7 +485,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  ];
  const shells = ['circle','heart'];
  const atlas = new Image();
- atlas.src = 'assets/media/ui/tet-shells.png?v=2';
+ atlas.src = 'assets/media/tet/tet-shells.png';
  const shellTile = 192;
  const shellFall = 48;
  const pick = list => list[Math.floor(Math.random()*list.length)];
@@ -627,7 +655,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   const shuffling=isShuffling();
   const foregroundBusy=isRevealing();
   const lightMode=shuffling||foregroundBusy||frameInterval>22;
-  if(now-(last??-Infinity)<(shuffling?47:lightMode?53:32))return;
+  if(now-(last??-Infinity)<(shuffling?55:lightMode?53:32))return;
   const delta=Math.min(80,now-(last??now));
   last=now;
   if(!allowMotion()){
@@ -687,7 +715,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    if(fired)side++;
    nextSide=tick+(fired?between(880,1420):200);
   }
-  if(tick>=meteorAt){
+  if(!shuffling&&tick>=meteorAt){
    meteor={x:width*between(.5,.9),y:height*between(.07,.20),age:0};
    meteorAt=tick+between(5400,9000);
   }
