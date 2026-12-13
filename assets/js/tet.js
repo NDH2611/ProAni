@@ -9,9 +9,9 @@ const Tet = (() => {
  const grid = find('.tet-grid');
  const shuffle = find('.tet-shuffle');
  const retry = find('.tet-retry');
- const popup = find('.tet-popup');
  const canvas = find('.tet-sky');
  const starsCanvas = find('.tet-stars');
+ const letterCanvas = find('.tet-letter-sky');
  const money = new Intl.NumberFormat('vi-VN');
  const envelopes = [];
  let state, phase, busy, session = 0, stopSky = () => {};
@@ -46,14 +46,6 @@ const Tet = (() => {
  }
  fillGrid();
  find('.tet-reveal').append(paper());
- find('.tet-popup-reveal').append(paper());
- find('.tet-popup-close').onclick = () => popup.close();
- popup.addEventListener('close', () => {
-  if (phase !== 'popup' || popup.open) return;
-  switchTo('result');
-  find('.tet-amount').focus({preventScroll:true});
- });
-
  function setStatus(message = '') {
   status.textContent = message;
   status.hidden = !message;
@@ -137,20 +129,14 @@ const Tet = (() => {
      await revealOtherEnvelopes(response.openedOthers, slot, current);
      if (current !== session) return;
     }
-    const amount = money.format(state.claim.amount) + ' ₫';
-    find('.tet-amount').textContent = amount;
+    const amount = find('.tet-amount');
+    amount.textContent = money.format(state.claim.amount) + ' ₫';
+    amount.setAttribute('aria-live','polite');
+    amount.tabIndex = -1;
+    result.dataset.opening = String(action !== 'enter' && response.applied && motionAllowed());
     setStatus();
-    find('.tet-amount').setAttribute('aria-live','polite');
-    find('.tet-amount').tabIndex = -1;
-    if (action !== 'enter' && response.applied) {
-     switchTo('popup');
-     find('.tet-popup-amount').textContent = amount;
-     popup.dataset.opening = String(motionAllowed());
-     popup.showModal();
-    } else {
-     switchTo('result');
-     find('.tet-amount').focus({preventScroll:true});
-    }
+    switchTo('result');
+    amount.focus({preventScroll:true});
     return;
    }
    state = response;
@@ -203,7 +189,7 @@ const Tet = (() => {
     button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
    });
    busy = false;
-   stopSky = startTetSky(canvas, starsCanvas, motionAllowed);
+   stopSky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed);
    run('enter');
   },
   leave() {
@@ -212,7 +198,6 @@ const Tet = (() => {
    flights = [];
    stopSky();
    phase = null;
-   if (popup.open) popup.close();
    busy = false;
   }
  };
@@ -221,9 +206,10 @@ const Tet = (() => {
 function enterTet() { Tet.enter(); }
 function leaveTet() { Tet.leave(); }
 
-function startTetSky(canvas, starsCanvas, allowMotion) {
+function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
  const ctx = canvas.getContext('2d');
  const starsCtx = starsCanvas.getContext('2d');
+ const lettersCtx = letterCanvas.getContext('2d');
  const stars = Array.from({length:90}, () => [Math.random(), Math.random(), Math.random()]);
  const particles = [], rockets = [];
  const palettes = [
@@ -237,9 +223,9 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
  const pick = list => list[Math.floor(Math.random()*list.length)];
  const between = (min,max) => min + Math.random()*(max-min);
  const sprites = new Map();
- const maxShellSparks = 300;
+ const maxShellSparks = 420;
  let shellSparks = 0;
- let width, height, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, meteorAt = 2200;
+ let width, height, letterHeight, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, meteorAt = 2200;
  let meteor;
 
  function dot(color) {
@@ -268,34 +254,38 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
  const text=stencil.getContext('2d');
  text.font='bold 73px "Times New Roman", serif';
  text.textAlign='center';
- text.lineWidth=1.8;
- text.strokeText('Happy New Year',300,72);
  text.fillText('Happy New Year',300,72);
  const mask=text.getImageData(0,0,600,100).data;
  const letters=[];
- // Collect ink within each cell so a thin stroke falling between grid points still gets a spark.
- for(let y=10;y<90;y+=5)for(let x=0;x<600;x+=5){
-  let covered=0;
-  for(let dy=0;dy<5;dy++)for(let dx=0;dx<5;dx++)
-   covered+=mask[((y+dy)*600+x+dx)*4+3];
-  if(covered>420)letters.push([(x+2.5-300)/600,(y+2.5-54)/600]);
+ // Center each spark on actual ink and leave the counters inside letters untouched.
+ for(let y=8;y<92;y+=4)for(let x=0;x<600;x+=4){
+  let count=0, sumX=0, sumY=0;
+  for(let dy=0;dy<4;dy++)for(let dx=0;dx<4;dx++){
+   if(mask[((y+dy)*600+x+dx)*4+3]<160)continue;
+   ++count;
+   sumX+=x+dx;
+   sumY+=y+dy;
+  }
+  if(count>=4)letters.push([(sumX/count-300)/600,(sumY/count-54)/600]);
  }
 
  function resize() {
   width=canvas.clientWidth;
   height=canvas.clientHeight;
+  letterHeight=letterCanvas.clientHeight;
   particles.length=0;
   rockets.length=0;
   shellSparks=0;
   nextShow=tick;
   nextLow=tick+1050;
   const scale=Math.min(1,Math.sqrt(1050000/Math.max(1,width*height)));
-  for(const layer of [canvas,starsCanvas]){
+  for(const layer of [canvas,starsCanvas,letterCanvas]){
    layer.width=Math.round(width*scale);
-   layer.height=Math.round(height*scale);
+   layer.height=Math.round(layer.clientHeight*scale);
   }
   ctx.setTransform(scale,0,0,scale,0,0);
   starsCtx.setTransform(scale,0,0,scale,0,0);
+  lettersCtx.setTransform(scale,0,0,scale,0,0);
   for(const [x,y,z] of stars){
    starsCtx.globalAlpha=.35+z*.54;
    const size=2+z*6;
@@ -303,39 +293,45 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
   }
  }
 
- function burst({x,y,kind,palette,size}) {
+ function burst({x,y,kind,palette,size,layers}) {
   const lettering=kind==='text';
-  // Admit complete shells only. Never remove one side of a shell already in flight.
-  const count=kind==='heart'?63:68;
-  if(!lettering && shellSparks+count>maxShellSparks)return false;
-  if(!lettering)shellSparks+=count;
-  const rotation=between(0,Math.PI*2);
-  const dots=lettering?letters.map(([a,b])=>[a*size,b*size]):Array.from({length:count},(_,i)=>{
-   const angle=i/count*Math.PI*2+rotation;
-   const spread=between(.88,1);
-   if(kind==='heart'){
-    return [16*Math.sin(angle)**3*size*spread/19,-(13*Math.cos(angle)-5*Math.cos(2*angle)-2*Math.cos(3*angle)-Math.cos(4*angle))*size*spread/19];
-   }
-   return [Math.cos(angle)*size*spread,Math.sin(angle)*size*spread];
+  const dots=lettering?letters.map(([a,b])=>[a*size,b*size,0]):layers.flatMap(([count,scale],layer)=>{
+   const rotation=between(0,Math.PI*2);
+   return Array.from({length:count},(_,i)=>{
+    const angle=i/count*Math.PI*2+rotation;
+    const radius=size*scale*between(.92,1);
+    const dy = kind==='heart'
+     ? -(13*Math.cos(angle)-5*Math.cos(2*angle)-2*Math.cos(3*angle)-Math.cos(4*angle))*radius/19
+     : Math.sin(angle)*radius;
+    const dx = kind==='heart' ? 16*Math.sin(angle)**3*radius/19 : Math.cos(angle)*radius;
+    return [dx,dy,layer];
+   });
   });
   const life=lettering?3000:between(1800,2200);
-  for(const [dx,dy] of dots){
-   particles.push({x,y,dx,dy,life,age:0,kind,phase:between(0,Math.PI*2),radius:between(8.8,10.2),sprite:dot(pick(palette))});
+  for(const [dx,dy,layer] of dots){
+   const color=lettering?pick(palette):palette[layer % palette.length];
+   particles.push({x,y,dx,dy,life,age:0,kind,phase:between(0,Math.PI*2),
+    radius:lettering?Math.max(2.1,size/142):between(8.5,10),sprite:dot(color)});
   }
   paintDot(dot(palette[1]),x,y,Math.min(size*.62,66),.8);
-  return true;
  }
 
  function launch(kind,fx,fy,size,delay=0,palette=pick(palettes)){
   let x=width*fx, y=height*fy;
+  const layers=size<100?[[15,.37],[21,.68],[30,1]]:[[22,.34],[31,.65],[43,1]];
   if(kind!=='text'){
+   // Reserve enough particles before liftoff so a rocket always bursts on arrival.
+   const count=layers.reduce((total,[amount])=>total+amount,0);
+   if(shellSparks+count>maxShellSparks)return false;
+   shellSparks+=count;
    size=Math.min(size,(width-24)/2,(height-shellFall-24)/2);
    const margin=size+12;
    x=Math.max(margin,Math.min(width-margin,x));
    y=Math.max(margin,Math.min(height-margin-shellFall,y));
   }
   rockets.push({x,y,fromX:x+between(-.045,.045)*width,
-   fromY:height*1.02,size,kind,palette,age:-delay,duration:between(770,1060),sprite:dot(palette[0])});
+   fromY:height*1.02,size,kind,palette,layers,age:-delay,duration:between(770,1060),sprite:dot(palette[0])});
+  return true;
  }
 
  function launchShow(){
@@ -346,9 +342,9 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
    launch(pick(shells),fx,fy,size*.46,between(440,1040));
  }
 
- function paintDot(sprite,x,y,size,alpha){
-  ctx.globalAlpha=alpha;
-  ctx.drawImage(sprite,x-size/2,y-size/2,size,size);
+ function paintDot(sprite,x,y,size,alpha,target=ctx){
+  target.globalAlpha=alpha;
+  target.drawImage(sprite,x-size/2,y-size/2,size,size);
  }
 
  function draw(now){
@@ -357,7 +353,7 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
   const delta=Math.min(50,now-(last??now));
   last=now;
   if(!allowMotion()){
-   if(wasMoving)ctx.clearRect(0,0,width,height);
+   if(wasMoving){ctx.clearRect(0,0,width,height);lettersCtx.clearRect(0,0,width,letterHeight);}
    wasMoving=false;
    return;
   }
@@ -369,11 +365,12 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
   ctx.globalAlpha=.33;
   ctx.fillRect(0,0,width,height);
   ctx.globalCompositeOperation='lighter';
+  lettersCtx.clearRect(0,0,width,letterHeight);
 
   if(tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
   if(tick>=nextLow){
-   launch(pick(shells),between(.20,.80),between(.67,.85),Math.min(width*.16,185));
-   nextLow=tick+between(1100,1900);
+   const fired=launch(pick(shells),between(.20,.80),between(.67,.85),Math.min(width*.16,185));
+   nextLow=tick+(fired?between(1100,1900):250);
   }
   if(tick>=meteorAt){
    meteor={x:width*between(.5,.9),y:height*between(.07,.20),age:0};
@@ -391,7 +388,7 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
    const p=Math.min(1,rocket.age/rocket.duration);
    paintDot(rocket.sprite,rocket.fromX+(rocket.x-rocket.fromX)*p,
     rocket.fromY+(rocket.y-rocket.fromY)*(1-(1-p)**1.55),11,.95);
-   if(p===1 && burst(rocket))rockets.splice(i,1);
+   if(p===1){burst(rocket);rockets.splice(i,1);}
   }
   for(let i=particles.length-1;i>=0;i--){
    const spark=particles[i];spark.age+=delta;
@@ -407,7 +404,7 @@ function startTetSky(canvas, starsCanvas, allowMotion) {
    const twinkle=.83+.17*Math.cos(spark.age/68+spark.phase);
    const fade=Math.min(1,(1-t)*(textSpark?2.5:2.1));
    paintDot(spark.sprite,spark.x+spark.dx*expansion,spark.y+spark.dy*expansion+t*t*fall,
-    textSpark?9.4:spark.radius,fade*twinkle);
+    spark.radius,fade*twinkle,textSpark?lettersCtx:ctx);
   }
   ctx.globalAlpha=1;
   ctx.globalCompositeOperation='source-over';

@@ -12,7 +12,8 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
   background: radial-gradient(ellipse at 50% 96%,#32153c 0, transparent 57%),
     radial-gradient(ellipse at 46% 19%,#16254e 0, transparent 59%),#070b23;
 }
-.tet-stars,.tet-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tet-stars,.tet-sky,.tet-letter-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.tet-letter-sky { height: min(25vh, 200px); }
 .tet-stage { position: relative; width: min(calc(100vw - 28px), 580px); text-align: center; }
 .tet-panel { position: relative; padding: 0 clamp(6px, 2vw, 18px); }
 .tet-panel :is(.tet-status,.tet-secret,.tet-number,.tet-result) {
@@ -21,7 +22,7 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 #tet [hidden] { display: none !important; }
 .tet-status { margin: 0 0 16px; color: #ffe6b7; font-size: 16px; }
 .tet-modes,.tet-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-popup-close) {
+#tet :is(.tet-modes button,.tet-actions button,.tet-retry) {
   border: 1px solid #ffca885e;
   border-radius: 12px;
   padding: 12px;
@@ -124,31 +125,21 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 .tet-envelope[data-opened] .tet-flap { z-index: 0; transform: rotateX(160deg); animation: tet-open .38s ease-out both; }
 .tet-envelope[data-opened] .tet-seal { opacity: 0; }
 #tet .tet-envelope:has(.tet-note:not(:empty)) { padding-top: 12px; }
-.tet-popup {
-  width: min(calc(100% - 28px), 420px);
-  padding: 42px 22px 20px;
-  border: 0;
-  text-align: center;
-  color: #fff0d2;
-  background: transparent;
-  box-shadow: none;
-}
-.tet-popup::backdrop { background: radial-gradient(ellipse at center,#0b071a74,#0b071a30); }
-#tet .tet-popup-close { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; padding: 0; font-size: 23px; }
-.tet-reveal,.tet-popup-reveal { width: min(100%,210px); margin: 32px auto 14px; perspective: 460px; }
-:is(.tet-reveal,.tet-popup-reveal) .tet-paper { max-width: none; }
-:is(.tet-result,.tet-popup) h2 { margin: 20px 0 8px; color: #ffdc9c; font-size: 21px; }
-.tet-amount,.tet-popup-amount { margin: 4px 0 18px; color: #ffe9af; font-size: clamp(34px,8vw,60px); font-weight: bold; }
-:is(.tet-reveal,.tet-popup-reveal) .tet-note { transform: translateY(-23%); }
-:is(.tet-reveal,.tet-popup-reveal) .tet-flap { transform: rotateX(160deg); }
-:is(.tet-reveal,.tet-popup-reveal) .tet-seal { opacity: 0; }
+.tet-result { padding-top: clamp(34px, 7vh, 72px); }
+.tet-reveal { width: min(100%,210px); margin: 32px auto 14px; perspective: 460px; }
+.tet-reveal .tet-paper { max-width: none; }
+.tet-result h2 { margin: 20px 0 8px; color: #ffdc9c; font-size: 21px; }
+.tet-amount { margin: 4px 0 18px; color: #ffe9af; font-size: clamp(34px,8vw,60px); font-weight: bold; }
+.tet-reveal .tet-note { transform: translateY(-23%); }
+.tet-reveal .tet-flap { transform: rotateX(160deg); }
+.tet-reveal .tet-seal { opacity: 0; }
 .tet-result .tet-reveal { animation: tet-float 4.5s ease-in-out infinite; }
 @keyframes tet-float { 50% { transform: translateY(-6px); } }
-.tet-popup[data-opening=true] .tet-paper { animation: tet-pop .84s cubic-bezier(.22,.65,.32,1) both; }
-.tet-popup[data-opening=true] .tet-flap { animation: tet-open .63s .25s ease-out both; }
-.tet-popup[data-opening=true] .tet-note { animation: tet-note-rise .58s .64s ease-out both; }
-.tet-popup[data-opening=true] .tet-seal { animation: tet-result-fade .25s .25s reverse both; }
-.tet-popup[data-opening=true] :is(h2,.tet-popup-amount) { animation: tet-result-fade .45s .78s ease-out both; }
+.tet-result[data-opening=true] .tet-paper { animation: tet-pop .84s cubic-bezier(.22,.65,.32,1) both; }
+.tet-result[data-opening=true] .tet-flap { animation: tet-open .63s .25s ease-out both; }
+.tet-result[data-opening=true] .tet-note { animation: tet-note-rise .58s .64s ease-out both; }
+.tet-result[data-opening=true] .tet-seal { animation: tet-result-fade .25s .25s reverse both; }
+.tet-result[data-opening=true] :is(h2,.tet-amount) { animation: tet-result-fade .45s .78s ease-out both; }
 @keyframes tet-pop { from { transform: scale(.42) rotateX(-34deg) translateY(55px); } }
 @keyframes tet-open { from { transform: rotateX(0); } }
 @keyframes tet-note-rise { from { transform: translateY(0); } }
