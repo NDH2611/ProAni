@@ -87,6 +87,8 @@ const Tet = (() => {
   countdown.hidden = phase !== 'countdown';
   collect.hidden = phase !== 'ready';
   claimClock.hidden = !['ready','modes','play'].includes(phase);
+  if (phase === 'play' && claimClock.parentElement !== play) play.append(claimClock);
+  if ((phase === 'ready' || phase === 'modes') && claimClock.parentElement !== panel) modes.before(claimClock);
   status.hidden = !status.textContent && phase !== 'play';
   modes.hidden = phase !== 'modes';
   play.hidden = phase !== 'play' && phase !== 'reveal';

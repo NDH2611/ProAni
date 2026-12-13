@@ -26,6 +26,7 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.7.1 | Đặt hạn chọn dưới hai nút thao tác ở màn chọn bao lì xì. | [Ghi chú v1.0.7.1](docs/releases/v1.0.7.1.md) |
 | v1.0.7 | Hai mốc 72 giờ để bấm nhận và chọn lì xì, tự quay lại countdown nếu hết hạn. | [Ghi chú v1.0.7](docs/releases/v1.0.7.md) |
 | v1.0.6.8 | Hai tài khoản xem chung lịch sử lì xì và lưu riêng lựa chọn quay lại countdown. | [Ghi chú v1.0.6.8](docs/releases/v1.0.6.8.md) |
 | v1.0.6.7 | Đồng hồ chỉ hiện thời gian và mở lịch sử lì xì ngay tại màn countdown. | [Ghi chú v1.0.6.7](docs/releases/v1.0.6.7.md) |

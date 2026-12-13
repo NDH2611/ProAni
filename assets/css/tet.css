@@ -87,7 +87,7 @@ body.still .tet-sand-stream { animation-play-state: paused; }
 }
 .tet-next-year,.tet-history-open { margin: 14px auto 0; }
 .tet-claim-clock { margin: 0 0 14px; color: #ffe0a0; font-size: 17px; font-variant-numeric: tabular-nums; }
-.tet-panel[data-phase=ready] .tet-claim-clock { margin: 14px 0 0; }
+.tet-panel[data-phase=ready] .tet-claim-clock,.tet-play .tet-claim-clock { margin: 14px 0 0; }
 #tet .tet-collect {
   padding: 15px 28px;
   background: linear-gradient(#ffdb90,#eaa94f);
