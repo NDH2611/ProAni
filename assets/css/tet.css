@@ -126,7 +126,7 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 .tet-envelope[data-opened] .tet-seal { opacity: 0; }
 .tet-panel[data-phase=reveal] > :is(.tet-status, .tet-secret),
 .tet-panel[data-phase=reveal] .tet-actions { visibility: hidden; }
-.tet-result { padding-top: clamp(34px, 7vh, 72px); }
+.tet-result { padding-top: clamp(62px, 11vh, 118px); }
 .tet-reveal { width: min(100%,210px); margin: 32px auto 14px; perspective: 460px; }
 .tet-reveal .tet-paper { max-width: none; }
 .tet-result h2 { margin: 20px 0 8px; color: #ffdc9c; font-size: 21px; }
