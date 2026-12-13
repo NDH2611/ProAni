@@ -123,8 +123,9 @@ const Tet = (() => {
   setStatus('Đang tải đồng hồ…');
   switchTo('loading');
   try {
-   const {countdownStartsAt, opensAt, nextOpensAt, serverNow, claim} = await ProAniAuth.tetAction({action:'schedule'});
-   if (current !== session) return;
+   const {countdownStartsAt, opensAt, nextCountdownStartsAt, nextOpensAt, nextYear, serverNow, claim} =
+    await ProAniAuth.tetAction({action:'schedule'});
+   if (current !== session || viewingNextYear !== next) return;
    setStatus();
    if (claim) state = {claim};
    if (claim && !next) {
@@ -133,7 +134,7 @@ const Tet = (() => {
     return;
    }
    const deadline = next ? nextOpensAt : opensAt;
-   const sandDuration = deadline - (next ? opensAt : countdownStartsAt);
+   const sandDuration = deadline - (next ? nextCountdownStartsAt : countdownStartsAt);
    const wallStart = Date.now();
    const monotonicStart = performance.now();
    const duration = Math.max(0, deadline - serverNow);
@@ -142,6 +143,7 @@ const Tet = (() => {
     collect.focus({preventScroll:true});
     return;
    }
+   clock.setAttribute('aria-label', next ? `Đếm ngược đến Tết ${nextYear}` : 'Thời gian đến giao thừa');
    switchTo('countdown');
    function update() {
     if (current !== session) return;
@@ -150,7 +152,8 @@ const Tet = (() => {
     const seconds = Math.ceil(remaining / 1000);
     const days = Math.floor(seconds / 86400);
     const digits = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
-    clock.textContent = (days ? `${days} ngày ` : '') + digits.map(value=>String(value).padStart(2,'0')).join(':');
+    clock.textContent = (next ? `Tết ${nextYear} · ` : '') +
+     (days ? `${days} ngày ` : '') + digits.map(value=>String(value).padStart(2,'0')).join(':');
     const pour = Math.max(0, 1 - remaining / sandDuration);
     countdown.style.setProperty('--tet-sand-level', pour);
     if (remaining > 0) {
@@ -158,7 +161,7 @@ const Tet = (() => {
      return;
     }
     if (next) {
-     clock.textContent = 'Đã đến Tết 2028';
+     schedule(true);
      return;
     }
     switchTo('finale');
@@ -172,7 +175,7 @@ const Tet = (() => {
    }
    update();
   } catch (error) {
-   if (current !== session) return;
+   if (current !== session || viewingNextYear !== next) return;
    setStatus(error.status === 401
     ? 'Phiên đã hết hạn. Quay lại và đăng nhập lại.'
     : 'Chưa tải được đồng hồ. Hãy thử lại.');

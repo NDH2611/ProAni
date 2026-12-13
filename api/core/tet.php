@@ -1,23 +1,33 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/tet-calendar.php';
+
 const TET_VALUES = [7000, 9000, 59000, 99000, 199000, 299000, 399000, 499000];
 const TET_SECRET = 599000;
 const TET_SHUFFLE_LIMIT = 9;
 const TET_COUNTDOWN_STARTS_AT = '2026-12-13T00:00:00+07:00';
-const TET_OPENS_AT = '2027-02-06T00:00:00+07:00';
-const TET_NEXT_OPENS_AT = '2028-01-26T00:00:00+07:00';
+const TET_FIRST_AWARD_YEAR = 2027;
 
 function tetSecondsUntilOpen(?int $now = null): int {
-    return max(0, (new DateTimeImmutable(TET_OPENS_AT))->getTimestamp() - ($now ?? time()));
+    return max(0, TetCalendar::newYear(TET_FIRST_AWARD_YEAR) - ($now ?? time()));
 }
 
 function tetSchedule(?array $award, int $nowMs): array {
+    $now = intdiv($nowMs, 1000);
+    $opensAt = TetCalendar::newYear(TET_FIRST_AWARD_YEAR);
+    $nextYear = (int) gmdate('Y', $now + 7 * 3600);
+    if (TetCalendar::newYear($nextYear) <= $now) ++$nextYear;
+    // This button always starts with a future Tết beyond the original award event.
+    $nextYear = max(TET_FIRST_AWARD_YEAR + 1, $nextYear);
+
     return [
         'serverNow' => $nowMs,
         'countdownStartsAt' => (new DateTimeImmutable(TET_COUNTDOWN_STARTS_AT))->getTimestamp() * 1000,
-        'opensAt' => (new DateTimeImmutable(TET_OPENS_AT))->getTimestamp() * 1000,
-        'nextOpensAt' => (new DateTimeImmutable(TET_NEXT_OPENS_AT))->getTimestamp() * 1000,
+        'opensAt' => $opensAt * 1000,
+        'nextCountdownStartsAt' => TetCalendar::newYear($nextYear - 1) * 1000,
+        'nextOpensAt' => TetCalendar::newYear($nextYear) * 1000,
+        'nextYear' => $nextYear,
         'claim' => $award ? ['mode' => $award['claim_mode'], 'amount' => (int)$award['amount']] : null,
     ];
 }

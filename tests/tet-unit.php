@@ -11,11 +11,30 @@ function fixtureRoll(int $secret): Closure {
 $empty=['revision'=>0,'used'=>0,'deck'=>[],'mode'=>null,'amount'=>null];
 $opens = strtotime('2027-02-05 17:00:00 UTC');
 $nextOpens = strtotime('2028-01-25 17:00:00 UTC');
+$dates = [
+    2025=>'01-29', 2026=>'02-17', 2027=>'02-06', 2028=>'01-26', 2029=>'02-13',
+    2030=>'02-02', 2031=>'01-23', 2032=>'02-11', 2033=>'01-31', 2034=>'02-19',
+    2035=>'02-08', 2036=>'01-28', 2037=>'02-15', 2038=>'02-04', 2039=>'01-24',
+    2040=>'02-12', 2041=>'02-01', 2042=>'01-22', 2043=>'02-10', 2044=>'01-30',
+    2045=>'02-17', 2053=>'02-18',
+];
+foreach ($dates as $year => $date) {
+    check(TetCalendar::newYear($year) === strtotime("$year-$date 00:00:00 +0700"), "Vietnamese Tết $year");
+}
 check(tetSecondsUntilOpen($opens - 1) === 1 && tetSecondsUntilOpen($opens) === 0,'Opening uses midnight in Viet Nam');
 $schedule = tetSchedule(['claim_mode'=>'draw','amount'=>'599000'], ($opens + 1) * 1000);
 check($schedule['opensAt'] === $opens * 1000 && $schedule['nextOpensAt'] === $nextOpens * 1000,'Both dates are fixed across restarts');
 check($schedule['serverNow'] === ($opens + 1) * 1000 && $schedule['claim'] === ['mode'=>'draw','amount'=>599000],'Schedule returns only the saved award');
 check($schedule['countdownStartsAt'] === strtotime('2026-12-12 17:00:00 UTC') * 1000,'Sand uses a fixed start across server restarts');
+$award = ['claim_mode'=>'draw','amount'=>'599000'];
+foreach ([2028, 2029, 2030, 2033, 2034, 2045, 2053] as $year) {
+    $change = TetCalendar::newYear($year) * 1000;
+    $before = tetSchedule($award, $change - 1);
+    $after = tetSchedule($award, $change);
+    check($before['nextYear'] === $year && $before['nextOpensAt'] === $change, "Counts down through the final millisecond of $year");
+    check($after['nextYear'] === $year + 1 && $after['nextCountdownStartsAt'] === $change, "Switches at midnight in $year");
+    check($after['opensAt'] === $opens * 1000 && $after['claim'] === $before['claim'], "Countdown rollover preserves the award in $year");
+}
 $initial=tetApply($empty,'enter',null,null,fixtureRoll(1));
 check(count($initial['deck'])===9,'Initial deck size');
 $unique=array_values(array_unique($initial['deck']));

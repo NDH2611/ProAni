@@ -20,12 +20,13 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 - Tết Đinh Mùi mở lúc **00:00 ngày 06/02/2027**, giờ Việt Nam. Đồng hồ cát dùng mốc tuyệt đối do máy chủ cung cấp. Sau khi Docker khởi động lại, trang tính thời gian còn lại theo đồng hồ hệ thống đã đồng bộ của Windows.
 - Mỗi tài khoản nhận thưởng một lần, bằng cách nhận chắc **250.000 vnđ** hoặc mở một trong chín bao. Mỗi lượt tráo thủ công có xác suất độc lập **1/3** xuất hiện bao Secret **599.000 vnđ**, tối đa chín lượt. Đăng nhập lại vẫn thấy kết quả đã lưu trong MariaDB.
-- Sau khi nhận thưởng, nút **Countdown Tết năm sau** đếm đến **00:00 ngày 26/01/2028**, giờ Việt Nam. Màn này giữ kết quả Tết 2027 để xem lại.
+- Sau khi nhận thưởng, nút **Countdown Tết năm sau** đếm đến mùng 1 Tết gần nhất kể từ Tết 2028. Máy chủ tính mùng 1 theo lịch âm Việt Nam và chuyển sang kỳ tiếp theo lúc 00:00 giờ Việt Nam. Người chơi vẫn có thể xem lại kết quả lì xì đã lưu.
 
 ### Lịch sử phiên bản
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.6.6 | Countdown Tết tự tính mùng 1 và chuyển sang năm kế tiếp khi đến giao thừa. | [Ghi chú v1.0.6.6](docs/releases/v1.0.6.6.md) |
 | v1.0.6.5 | Chừa khoảng trống giữa hàng phong ấn và nắp lì xì khi mở. | [Ghi chú v1.0.6.5](docs/releases/v1.0.6.5.md) |
 | v1.0.6.4 | Chín phong ấn bay lên xếp thành câu chúc dưới pháo hoa trước khi từng bao mở. | [Ghi chú v1.0.6.4](docs/releases/v1.0.6.4.md) |
 | v1.0.6.3 | Cắt miệng chữ V trên bao kết quả cuối để hiện tờ tiền bên trong. | [Ghi chú v1.0.6.3](docs/releases/v1.0.6.3.md) |
