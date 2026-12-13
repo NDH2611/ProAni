@@ -31,12 +31,14 @@ const Tet = (() => {
   seal.append(word);
   for(let i=0;i<15;i++){
    const spark = document.createElement('i');
+   if(i%4===0)spark.className='tet-dust-star';
+   spark.style.setProperty('--spark-delay', `${i%5*25}ms`);
    const angle = i/15*Math.PI*2;
    const radius = 9 + (i%4)*4;
    spark.style.setProperty('--origin-x', Math.round(Math.cos(angle)*radius)+'px');
    spark.style.setProperty('--origin-y', Math.round(Math.sin(angle)*radius)+'px');
    spark.style.setProperty('--spark-x', Math.round(Math.cos(angle)*(radius+13))+'px');
-   spark.style.setProperty('--spark-y', (-38-(i%5)*7)+'px');
+   spark.style.setProperty('--spark-y', (-55-(i%5)*9)+'px');
    seal.append(spark);
   }
   return seal;
@@ -98,13 +100,21 @@ const Tet = (() => {
   if (!motionAllowed() || !grid.animate) return;
   const current = session;
   const papers = envelopes.map(button => button.firstElementChild);
+  const seals = papers.map(paper => paper.querySelector('.tet-seal'));
   const boxes = papers.map(paper => paper.getBoundingClientRect());
+  const sealBoxes = seals.map(seal => seal.getBoundingClientRect());
+  const bounds = grid.getBoundingClientRect();
   const order = boxes.map((_, index) => index);
   for (let i = order.length - 1; i > 0; i--) {
    const j = Math.floor(Math.random() * i);
    [order[i], order[j]] = [order[j], order[i]];
   }
-  flights = papers.map((paper, index) => {
+  const orbit = document.createElement('div');
+  orbit.className = 'tet-seal-orbit';
+  orbit.setAttribute('aria-hidden','true');
+  grid.append(orbit);
+
+  const paperFlights = papers.map((paper, index) => {
    const from = boxes[index], to = boxes[order[index]];
    const dx = to.left - from.left, dy = to.top - from.top;
    const lift = index % 2 ? 22 : -22;
@@ -112,18 +122,46 @@ const Tet = (() => {
     { transform:'none' },
     { transform:`translate(${dx*.5}px,${dy*.5+lift}px) rotate(${lift*.55}deg)`, offset:.53 },
     { transform:`translate(${dx}px,${dy}px)` }
-   ], { duration:880, fill:'forwards', easing:'cubic-bezier(.35,.06,.25,1)' });
+   ], { duration:850, delay:230, fill:'both', easing:'cubic-bezier(.35,.06,.25,1)' });
   });
-  const activeFlights = flights;
+  const sealFlights = seals.map((seal,index)=>{
+   const box = sealBoxes[index];
+   const x = box.left + box.width/2 - bounds.left;
+   const y = box.top + box.height/2 - bounds.top;
+   seal.style.left = `${x}px`;
+   seal.style.top = `${y}px`;
+   seal.style.width = `${box.width}px`;
+   orbit.append(seal);
+   const startAngle = index/seals.length*Math.PI*2-Math.PI/2;
+   const radiusX = Math.min(bounds.width*.56,window.innerWidth*.44);
+   const radiusY = bounds.height*.53;
+   const arc = Array.from({length:19},(_,step)=>{
+    const progress=step/18, angle=startAngle+progress*Math.PI*2;
+    const dx=bounds.width/2+Math.cos(angle)*radiusX-x;
+    const dy=bounds.height/2+Math.sin(angle)*radiusY-y;
+    return {offset:.17+progress*.59,transform:`translate3d(${dx}px,${dy}px,0) scale(.87)`};
+   });
+   return seal.animate([
+    {transform:'none'}, ...arc,
+    {transform:'none',offset:.96},
+    {transform:'scale(1.06)',offset:.985},
+    {transform:'none'}
+   ],{duration:1470,fill:'both'});
+  });
+  const activeFlights = [...paperFlights,...sealFlights];
+  flights = activeFlights;
   await Promise.allSettled(activeFlights.map(animation => animation.finished));
   if (current === session) {
-   papers.forEach((paper, index) => {
-    const landing = order[index];
-    paper.querySelector('.tet-seal-word').textContent = sealWords[landing];
-    envelopes[landing].append(paper);
-   });
+   papers.forEach((paper,index)=>envelopes[order[index]].append(paper));
   }
-  activeFlights.forEach(animation => animation.cancel());
+  seals.forEach((seal,index)=>{
+   seal.style.removeProperty('left');
+   seal.style.removeProperty('top');
+   seal.style.removeProperty('width');
+   envelopes[index].firstElementChild.append(seal);
+  });
+  activeFlights.forEach(animation=>animation.cancel());
+  orbit.remove();
  }
 
  function celebrateSecret() {
@@ -163,7 +201,7 @@ const Tet = (() => {
   envelopes[slot].dataset.selected = 'true';
   for (const [index, button] of envelopes.entries()) {
    if (index === slot) continue;
-   await new Promise(resolve => setTimeout(resolve, 900));
+   await new Promise(resolve => setTimeout(resolve, 1040));
    if (current !== session) return;
    const label = money.format(values[index]) + ' vnđ';
    button.querySelector('.tet-note').textContent = label;
@@ -494,17 +532,18 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   launch('text',.5,Math.max(58,Math.min(110,height*.13))/height,Math.min(width*.91,760),160,palettes[0]);
  }
 
- function paintDot(sprite,x,y,size,alpha,target=ctx){
-  target.globalAlpha=alpha;
-  target.drawImage(sprite,x-size/2,y-size/2,size,size);
+ function paintDot(sprite,x,y,size,alpha){
+  ctx.globalAlpha=alpha;
+  ctx.drawImage(sprite,x-size/2,y-size/2,size,size);
  }
 
  function draw(now){
   raf=requestAnimationFrame(draw);
-  if(lastSample!==undefined) frameInterval=.92*frameInterval+.08*Math.min(50,now-lastSample);
+  if(lastSample!==undefined) frameInterval=.86*frameInterval+.14*Math.min(60,now-lastSample);
   lastSample=now;
-  const lightMode=isRevealing()||frameInterval>22;
-  if(now-(last??-Infinity)<(lightMode?41:30))return;
+  const foregroundBusy=isRevealing();
+  const lightMode=foregroundBusy||frameInterval>22;
+  if(now-(last??-Infinity)<(lightMode?53:32))return;
   const delta=Math.min(80,now-(last??now));
   last=now;
   if(!allowMotion()){
@@ -525,11 +564,11 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   hadLetters=false;
 
   for(const corner of upperCorners){
-   if(tick<corner.next)continue;
+   if(foregroundBusy||tick<corner.next)continue;
    const fired=launch(pick(shells),corner.x,between(.12,.21),Math.min(width*.082,95),0,pick(palettes),corner.lane);
    corner.next=tick+(fired?between(1750,2450):160);
   }
-  if(tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
+  if(!foregroundBusy && tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
   if(!lightMode && tick>=nextLow){
    const fired=launch(pick(shells),between(.35,.65),between(.65,.79),Math.min(width*.155,190));
    nextLow=tick+(fired?between(690,1090):180);
