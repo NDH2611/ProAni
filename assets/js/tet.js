@@ -127,7 +127,7 @@ const Tet = (() => {
   setStatus('Đang tải đồng hồ…');
   switchTo('loading');
   try {
-   const {opensAt, nextOpensAt, serverNow, claim} = await ProAniAuth.tetAction({action:'schedule'});
+   const {countdownStartsAt, opensAt, nextOpensAt, serverNow, claim} = await ProAniAuth.tetAction({action:'schedule'});
    if (current !== session) return;
    setStatus();
    if (claim) state = {claim};
@@ -136,6 +136,7 @@ const Tet = (() => {
     return;
    }
    const deadline = next ? nextOpensAt : opensAt;
+   const sandDuration = deadline - (next ? opensAt : countdownStartsAt);
    const wallStart = Date.now();
    const monotonicStart = performance.now();
    const duration = Math.max(0, deadline - serverNow);
@@ -153,10 +154,8 @@ const Tet = (() => {
     const days = Math.floor(seconds / 86400);
     const digits = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
     clock.textContent = (days ? `${days} ngày ` : '') + digits.map(value=>String(value).padStart(2,'0')).join(':');
-    // Turn over the visual sand level every minute during the long wait.
-    const cycle = Math.min(duration, 60000);
-    const pour = remaining === 0 ? 1 : 1 - (remaining % 60000 || 60000) / cycle;
-    countdown.style.setProperty('--tet-sand-level', Math.max(0, pour));
+    const pour = Math.max(0, 1 - remaining / sandDuration);
+    countdown.style.setProperty('--tet-sand-level', pour);
     if (remaining > 0) {
      timer = setTimeout(update, remaining % 1000 || 1000);
      return;
@@ -306,7 +305,7 @@ const Tet = (() => {
    button.setAttribute('aria-label', `Bao số ${index + 1}, ${label}`);
    button.dataset.opened = 'true';
   }
-  await new Promise(resolve => setTimeout(resolve, 850));
+  await new Promise(resolve => setTimeout(resolve, 1950));
  }
 
  async function centerChosenEnvelope(slot, jackpot, current) {

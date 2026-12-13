@@ -19,3 +19,6 @@ api/config/*.local.php
 !deploy/Dockerfile
 !deploy/apache.conf
 !deploy/php.ini
+!database/
+database/**
+!database/005_tet.sql

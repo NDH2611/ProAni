@@ -15,6 +15,7 @@ check(tetSecondsUntilOpen($opens - 1) === 1 && tetSecondsUntilOpen($opens) === 0
 $schedule = tetSchedule(['claim_mode'=>'draw','amount'=>'599000'], ($opens + 1) * 1000);
 check($schedule['opensAt'] === $opens * 1000 && $schedule['nextOpensAt'] === $nextOpens * 1000,'Both dates are fixed across restarts');
 check($schedule['serverNow'] === ($opens + 1) * 1000 && $schedule['claim'] === ['mode'=>'draw','amount'=>599000],'Schedule returns only the saved award');
+check($schedule['countdownStartsAt'] === strtotime('2026-12-12 17:00:00 UTC') * 1000,'Sand uses a fixed start across server restarts');
 $initial=tetApply($empty,'enter',null,null,fixtureRoll(1));
 check(count($initial['deck'])===9,'Initial deck size');
 $unique=array_values(array_unique($initial['deck']));

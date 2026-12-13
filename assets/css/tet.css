@@ -202,9 +202,10 @@ body.still .tet-sand-stream { animation-play-state: paused; }
   z-index: 1;
   padding-top: 4px;
   color: #652534;
-  font: bold clamp(9px, 2.7vw, 15px)/1 'Times New Roman',Times,serif;
+  font: bold clamp(8px, 2.5vw, 15px)/1 'Times New Roman',Times,serif;
+  text-shadow: none;
   white-space: nowrap;
-  transform: translateY(-54%);
+  transform: translateY(max(-70%, -38px));
   animation: tet-note-rise .34s 1.04s ease-out both;
 }
 .tet-envelope[data-opened] .tet-flap { z-index: 0; transform: rotateX(160deg); animation: tet-open .30s .78s ease-out both; }
