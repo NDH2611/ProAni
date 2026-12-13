@@ -36,6 +36,10 @@ for($i=0;$i<9;++$i)$played=tetApply($played,'shuffle',$played['revision'],null,f
 check(tetPublic($played)['remaining']===0,'Nine manual shuffles');
 check(tetApply($played,'shuffle',$played['revision'],null)===$played,'Tenth shuffle is rejected');
 $claim=tetApply($played,'draw',$played['revision'],0);
+$reveal=tetActionResult($played,$claim,'draw',0);
+check($reveal['openedOthers']===[null,...array_slice($played['deck'],1)],'Reveal the eight other slots after claiming');
+check(!isset(tetActionResult($claim,$claim,'draw',1)['openedOthers']),'Rejected draws cannot request other values');
+check(!isset(tetActionResult($empty,$initial,'enter',null)['openedOthers']),'No values before claiming');
 check($claim['amount']===$played['deck'][0],'Selected slot is authoritative');
 check(tetApply($claim,'fixed',$claim['revision'],null)===$claim,'A claim blocks any second redemption');
 check(tetApply($claim,'enter',null,null)===$claim,'Reentry returns the same award');

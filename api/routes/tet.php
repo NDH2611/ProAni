@@ -40,5 +40,5 @@ function tetActionHandler(): never {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $error;
     }
-    successResponse(tetPublic($after) + ['applied'=>$after !== $before]);
+    successResponse(tetActionResult($before, $after, $action, $slot));
 }

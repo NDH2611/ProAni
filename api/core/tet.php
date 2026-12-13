@@ -57,3 +57,15 @@ function tetApply(array $state, string $action, ?int $revision, ?int $slot, ?cal
     ++$state['revision'];
     return $state;
 }
+
+
+function tetActionResult(array $before, array $after, string $action, ?int $slot): array {
+    $applied = $before !== $after;
+    $result = tetPublic($after) + ['applied'=>$applied];
+    if ($action === 'draw' && $applied && $after['amount'] !== null) {
+        $others = $after['deck'];
+        $others[$slot] = null;
+        $result['openedOthers'] = $others;
+    }
+    return $result;
+}

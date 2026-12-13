@@ -14,7 +14,6 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 }
 .tet-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .tet-stage { position: relative; width: min(100%, 580px); text-align: center; }
-.tet-header p { margin: 0; font-size: 18px; letter-spacing: .22em; text-transform: uppercase; color: #ffd293; }
 .tet-header h1 {
   font-size: clamp(42px, 8vw, 76px);
   line-height: 1;
@@ -32,7 +31,7 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 #tet [hidden] { display: none !important; }
 .tet-status { margin: 0 0 16px; color: #ffe6b7; font-size: 16px; }
 .tet-modes,.tet-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-back,.tet-popup-close) {
+#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-popup-close) {
   border: 1px solid #ffca885e;
   border-radius: 12px;
   padding: 12px;
@@ -42,10 +41,14 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 }
 #tet .tet-fixed { background: linear-gradient(#ffdb90,#f2ba61); color: #481c22; }
 .tet-fixed strong { display: block; font-size: 23px; }
-#tet :is(.tet-back,.tet-modes-back) { background: #261a40; }
+#tet .tet-modes-back { background: #261a40; }
 #tet .tet-back {
   position: absolute; z-index: 2; top: 22px; left: clamp(14px,4vw,46px);
-  width: 43px; height: 43px; padding: 0; font-size: 30px; line-height: 1;
+  width: clamp(42px, 6vw, 60px);
+  height: clamp(42px, 6vw, 60px);
+  padding: 6px;
+  background: linear-gradient(180deg,#dcbcf0,#b07fcb);
+  box-shadow: 0 10px 20px #73478f3d, inset 0 2px 4px #fff8;
 }
 #tet :is(.tet-modes button,.tet-actions button,.tet-envelope):disabled { cursor: default; }
 .tet-actions button:disabled { opacity: .65; }
@@ -114,7 +117,23 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
   inset: 11% 9% 8%; border: 1px solid #ffda91; border-radius: 4px;
   background: repeating-linear-gradient(0deg,#ffe9b6 0 4px,#ffe0a2 4px 5px);
 }
-.tet-secret { color: #ffdf95; font-weight: bold; margin: 14px 0; }
+.tet-secret { color: #ffe7a3; font-size: 18px; font-weight: bold; margin: 0 0 20px; }
+#tet .tet-envelope:is([data-opened],[data-selected]) { opacity: 1; }
+#tet .tet-envelope[data-selected] { border-color: #ffcf7c; box-shadow: 0 0 16px #ffab4c69; }
+.tet-envelope[data-opened] .tet-note {
+  display: grid;
+  place-items: start center;
+  z-index: 1;
+  padding-top: 4px;
+  color: #652534;
+  font: bold clamp(9px, 2.7vw, 15px)/1 'Times New Roman',Times,serif;
+  white-space: nowrap;
+  transform: translateY(-34%);
+  animation: tet-note-rise .44s .16s ease-out both;
+}
+.tet-envelope[data-opened] .tet-flap { z-index: 0; transform: rotateX(160deg); animation: tet-open .38s ease-out both; }
+.tet-envelope[data-opened] .tet-seal { opacity: 0; }
+#tet .tet-envelope:has(.tet-note:not(:empty)) { padding-top: 12px; }
 .tet-popup {
   width: min(calc(100% - 28px), 420px);
   padding: 42px 22px 20px;
