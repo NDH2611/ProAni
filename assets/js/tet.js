@@ -15,20 +15,40 @@ const Tet = (() => {
  const starsCanvas = find('.tet-stars');
  const letterCanvas = find('.tet-letter-sky');
  const money = new Intl.NumberFormat('vi-VN');
+ const sealWords = ['Trường','Sinh','Bất','Lão','Vạn','Sự','Tất','Thành','Công'];
  const envelopes = [];
  let state, phase, busy, session = 0, stopSky = () => {};
  let flights = [];
  let confetti = [];
 
- function paper() {
+ function makeSeal(label) {
+  const seal = document.createElement('span');
+  seal.className = 'tet-seal';
+  seal.setAttribute('aria-hidden','true');
+  const word = document.createElement('span');
+  word.className = 'tet-seal-word';
+  word.textContent = label;
+  seal.append(word);
+  for(let i=0;i<9;i++){
+   const spark = document.createElement('i');
+   const angle = i/9*Math.PI*2;
+   const radius = 14 + (i%3)*5;
+   spark.style.setProperty('--spark-x', Math.round(Math.cos(angle)*radius)+'px');
+   spark.style.setProperty('--spark-y', Math.round(Math.sin(angle)*radius)+'px');
+   seal.append(spark);
+  }
+  return seal;
+ }
+
+ function paper(label) {
   const shell = document.createElement('span');
   shell.className = 'tet-paper';
-  for (const name of ['note', 'pocket', 'flap', 'seal']) {
+  for (const name of ['note', 'pocket', 'flap']) {
    const piece = document.createElement('span');
    piece.className = 'tet-' + name;
-   if (name === 'seal') piece.textContent = '福';
    shell.append(piece);
   }
+  if(label)shell.append(makeSeal(label));
   return shell;
  }
 
@@ -38,14 +58,14 @@ const Tet = (() => {
    button.type = 'button';
    button.className = 'tet-envelope';
    button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
-   button.append(paper());
+   button.append(paper(),makeSeal(sealWords[slot]));
    button.onclick = () => run('draw', slot);
    envelopes.push(button);
    grid.append(button);
   }
  }
  fillGrid();
- rewardPaper.append(paper());
+ rewardPaper.append(paper(sealWords[0]));
  function setStatus(message = '') {
   status.textContent = message;
   status.hidden = !message;
@@ -133,7 +153,7 @@ const Tet = (() => {
   envelopes[slot].dataset.selected = 'true';
   for (const [index, button] of envelopes.entries()) {
    if (index === slot) continue;
-   await new Promise(resolve => setTimeout(resolve, 540));
+   await new Promise(resolve => setTimeout(resolve, 740));
    if (current !== session) return;
    const label = money.format(values[index]) + ' vnđ';
    button.querySelector('.tet-note').textContent = label;
@@ -206,6 +226,7 @@ const Tet = (() => {
    if (response.claim) {
     state = response;
     const jackpot = state.claim.amount === 599000;
+    rewardPaper.querySelector('.tet-seal-word').textContent = sealWords[slot ?? 0];
     if (response.openedOthers) {
      await revealOtherEnvelopes(response.openedOthers, slot, current);
      if (current !== session) return;
@@ -277,7 +298,7 @@ const Tet = (() => {
     button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
    });
    busy = false;
-   stopSky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed);
+   stopSky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>busy);
    refreshTetConstellations();
    run('enter');
   },
@@ -297,7 +318,7 @@ const Tet = (() => {
 function enterTet() { Tet.enter(); }
 function leaveTet() { Tet.leave(); }
 
-function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
+function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing) {
  const ctx = canvas.getContext('2d');
  const starsCtx = starsCanvas.getContext('2d');
  const lettersCtx = letterCanvas.getContext('2d');
@@ -376,7 +397,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   nextShow=tick;
   nextLow=tick+1050;
   nextSide=tick+750;
-  const scale=Math.min(1,Math.sqrt(730000/Math.max(1,width*height)));
+  const scale=Math.min(1,Math.sqrt(525000/Math.max(1,width*height)));
   for(const layer of [canvas,starsCanvas,letterCanvas]){
    layer.width=Math.round(width*scale);
    layer.height=Math.round(layer.clientHeight*scale);
@@ -426,7 +447,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   if(kind!=='text'){
    // Reserve enough particles before liftoff so a rocket always bursts on arrival.
    const count=layers.reduce((total,[amount])=>total+amount,0);
-   const limit=lane==='main'?(frameInterval>23?315:440):118;
+   const limit=lane==='main'?(frameInterval>21?225:350):118;
    if(reserved[lane]+count>limit)return false;
    reserved[lane]+=count;
    size=Math.min(size,(width-24)/2,(height-shellFall-24)/2);
@@ -456,8 +477,9 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   raf=requestAnimationFrame(draw);
   if(lastSample!==undefined) frameInterval=.92*frameInterval+.08*Math.min(50,now-lastSample);
   lastSample=now;
-  if(now-(last??-Infinity)<30)return;
-  const delta=Math.min(50,now-(last??now));
+  const lightMode=isRevealing()||frameInterval>22;
+  if(now-(last??-Infinity)<(lightMode?41:30))return;
+  const delta=Math.min(80,now-(last??now));
   last=now;
   if(!allowMotion()){
    if(wasMoving){ctx.clearRect(0,0,width,height);lettersCtx.clearRect(0,0,width,letterHeight);}
@@ -472,7 +494,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   ctx.fillStyle='#000';
   ctx.globalAlpha=.33;
   ctx.fillRect(0,0,width,height);
-  ctx.globalCompositeOperation='lighter';
+  ctx.globalCompositeOperation='source-over';
   if(hadLetters)lettersCtx.clearRect(0,0,width,letterHeight);
   hadLetters=false;
 
@@ -482,11 +504,11 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
    corner.next=tick+(fired?between(1750,2450):160);
   }
   if(tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
-  if(tick>=nextLow){
+  if(!lightMode && tick>=nextLow){
    const fired=launch(pick(shells),between(.35,.65),between(.65,.79),Math.min(width*.155,190));
    nextLow=tick+(fired?between(690,1090):180);
   }
-  if(tick>=nextSide){
+  if(!lightMode && tick>=nextSide){
    const fx=side%2===0?between(.10,.19):between(.81,.90);
    const fired=launch(pick(shells),fx,between(.39,.79),Math.min(width*.085,110));
    if(fired)side++;
