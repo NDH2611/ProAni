@@ -129,13 +129,13 @@ const Tet = (() => {
 
  async function revealOtherEnvelopes(values, slot, current) {
   switchTo('reveal');
-  setStatus('Đang mở tám bao còn lại…');
+  setStatus();
   envelopes[slot].dataset.selected = 'true';
   for (const [index, button] of envelopes.entries()) {
    if (index === slot) continue;
    await new Promise(resolve => setTimeout(resolve, 540));
    if (current !== session) return;
-   const label = money.format(values[index]) + ' ₫';
+   const label = money.format(values[index]) + ' vnđ';
    button.querySelector('.tet-note').textContent = label;
    button.setAttribute('aria-label', `Bao số ${index + 1}, ${label}`);
    button.dataset.opened = 'true';
@@ -209,7 +209,7 @@ const Tet = (() => {
      if (current !== session) return;
     }
     const amount = find('.tet-amount');
-    const label = money.format(state.claim.amount) + ' ₫';
+    const label = money.format(state.claim.amount) + ' vnđ';
     amount.textContent = label;
     rewardPaper.querySelector('.tet-note').textContent = label;
     result.dataset.golden = String(jackpot);
@@ -310,8 +310,12 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
  const pick = list => list[Math.floor(Math.random()*list.length)];
  const between = (min,max) => min + Math.random()*(max-min);
  const sprites = new Map();
- const maxShellSparks = 510;
- let shellSparks = 0;
+ const reserved = {main:0, left:0, right:0};
+ const upperCorners = [
+  {lane:'left', x:.12, next:0},
+  {lane:'right', x:.88, next:0}
+ ];
+ let lastSample, frameInterval = 16.7;
  let width, height, letterHeight, raf, last, wasMoving = false, tick = 0, nextShow = 0, nextLow = 1050, nextSide = 750, side = 0, meteorAt = 2200;
  let meteor;
 
@@ -362,7 +366,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   letterHeight=letterCanvas.clientHeight;
   particles.length=0;
   rockets.length=0;
-  shellSparks=0;
+  for(const lane of Object.keys(reserved))reserved[lane]=0;
+  upperCorners.forEach((corner,i)=>{corner.next=tick+240+i*380;});
   nextShow=tick;
   nextLow=tick+1050;
   nextSide=tick+750;
@@ -381,7 +386,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   }
  }
 
- function burst({x,y,kind,palette,size,layers}) {
+ function burst({x,y,kind,palette,size,layers,lane}) {
   const lettering=kind==='text';
   const dots=lettering?letters.map(([a,b])=>[a*size,b*size,0]):layers.flatMap(([count,scale],layer)=>{
    const rotation=between(0,Math.PI*2);
@@ -398,13 +403,13 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   const life=lettering?3100:between(1500,1950);
   for(const [dx,dy,layer] of dots){
    const color=lettering?pick(palette):palette[layer % palette.length];
-   particles.push({x,y,dx,dy,life,age:0,kind,phase:between(0,Math.PI*2),
+   particles.push({x,y,dx,dy,life,age:0,kind,lane,phase:between(0,Math.PI*2),
     radius:lettering?Math.max(2.4,size/125):between(10,12.8),sprite:dot(color)});
   }
   paintDot(dot(palette[1]),x,y,Math.min(size*.62,66),.8);
  }
 
- function launch(kind,fx,fy,size,delay=0,palette=pick(palettes),sideBurst=false){
+ function launch(kind,fx,fy,size,delay=0,palette=pick(palettes),lane='main'){
   let x=width*fx, y=height*fy;
   const layerCount=Math.floor(between(2,6));
   const layers=Array.from({length:layerCount},(_,i)=>{
@@ -414,16 +419,16 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   if(kind!=='text'){
    // Reserve enough particles before liftoff so a rocket always bursts on arrival.
    const count=layers.reduce((total,[amount])=>total+amount,0);
-   const limit=sideBurst?maxShellSparks:maxShellSparks-105;
-   if(shellSparks+count>limit)return false;
-   shellSparks+=count;
+   const limit=lane==='main'?(frameInterval>24?365:470):118;
+   if(reserved[lane]+count>limit)return false;
+   reserved[lane]+=count;
    size=Math.min(size,(width-24)/2,(height-shellFall-24)/2);
    const margin=size+12;
    x=Math.max(margin,Math.min(width-margin,x));
    y=Math.max(margin,Math.min(height-margin-shellFall,y));
   }
   rockets.push({x,y,fromX:x+between(-.045,.045)*width,
-   fromY:height*1.02,size,kind,palette,layers,age:-delay,duration:between(770,1060),sprite:dot(palette[0])});
+   fromY:height*1.02,size,kind,palette,layers,lane,age:-delay,duration:between(770,1060),sprite:dot(palette[0])});
   return true;
  }
 
@@ -433,8 +438,6 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
    launch(pick(shells),fx,between(.29,.52),size*(i===2?.92:1),i*245);
   }
   launch('text',.5,Math.max(58,Math.min(110,height*.13))/height,Math.min(width*.91,760),160,palettes[0]);
-  for(const [fx,fy] of [[.09,.18],[.91,.18],[.11,.72],[.89,.72]])
-   launch(pick(shells),fx,fy,size*.46,between(440,1040));
  }
 
  function paintDot(sprite,x,y,size,alpha,target=ctx){
@@ -444,6 +447,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
 
  function draw(now){
   raf=requestAnimationFrame(draw);
+  if(lastSample!==undefined) frameInterval=.92*frameInterval+.08*Math.min(50,now-lastSample);
+  lastSample=now;
   if(now-(last??-Infinity)<30)return;
   const delta=Math.min(50,now-(last??now));
   last=now;
@@ -462,16 +467,21 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
   ctx.globalCompositeOperation='lighter';
   lettersCtx.clearRect(0,0,width,letterHeight);
 
+  for(const corner of upperCorners){
+   if(tick<corner.next)continue;
+   const fired=launch(pick(shells),corner.x,between(.12,.21),Math.min(width*.082,95),0,pick(palettes),corner.lane);
+   corner.next=tick+(fired?between(1750,2450):160);
+  }
   if(tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
   if(tick>=nextLow){
    const fired=launch(pick(shells),between(.35,.65),between(.65,.79),Math.min(width*.155,190));
-   nextLow=tick+(fired?between(880,1300):220);
+   nextLow=tick+(fired?between(690,1090):180);
   }
   if(tick>=nextSide){
    const fx=side%2===0?between(.10,.19):between(.81,.90);
-   const fired=launch(pick(shells),fx,between(.39,.79),Math.min(width*.085,110),0,pick(palettes),true);
+   const fired=launch(pick(shells),fx,between(.39,.79),Math.min(width*.085,110));
    if(fired)side++;
-   nextSide=tick+(fired?between(1050,1590):230);
+   nextSide=tick+(fired?between(880,1420):200);
   }
   if(tick>=meteorAt){
    meteor={x:width*between(.5,.9),y:height*between(.07,.20),age:0};
@@ -495,7 +505,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion) {
    const spark=particles[i];spark.age+=delta;
    const t=spark.age/spark.life;
    if(t>=1){
-    if(spark.kind!=='text')shellSparks--;
+    if(spark.kind!=='text')reserved[spark.lane]--;
     particles.splice(i,1);
     continue;
    }
@@ -538,15 +548,25 @@ function refreshTetConstellations() {
     path.setAttribute('pathLength','1');
     view.append(path);
    }
+   const rays = Array.from({length:16},(_,i)=>{
+    const angle=i*Math.PI/8;
+    const radius=i%2===1?1.9:i%4===0?10:6.5;
+    return `${Math.cos(angle)*radius},${Math.sin(angle)*radius}`;
+   }).join(' ');
    for (const [x,y] of points) {
-    for (const size of [7,2.5]) {
-     const star = document.createElementNS(ns,'circle');
-     star.setAttribute('cx',x);
-     star.setAttribute('cy',y);
-     star.setAttribute('r',size);
-     star.classList.add(size===7?'tet-star-halo':'tet-star-core');
-     view.append(star);
-    }
+    const anchor = document.createElementNS(ns,'g');
+    anchor.setAttribute('transform',`translate(${x} ${y})`);
+    const star = document.createElementNS(ns,'g');
+    star.classList.add('tet-star');
+    const halo = document.createElementNS(ns,'circle');
+    halo.setAttribute('r','5');
+    halo.classList.add('tet-star-halo');
+    const core = document.createElementNS(ns,'polygon');
+    core.setAttribute('points',rays);
+    core.classList.add('tet-star-core');
+    star.append(halo,core);
+    anchor.append(star);
+    view.append(anchor);
    }
   }
  }

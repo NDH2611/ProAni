@@ -172,25 +172,31 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 .tet-result[data-centered=true] .tet-flap { transform: none; z-index: 3; }
 .tet-result[data-centered=true] .tet-seal { opacity: 1; }
 
-.tet-constellations { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.tet-constellations {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+  opacity: 0; animation: tet-constellation 16s linear infinite;
+}
 .tet-constellation {
   position: absolute;
   width: clamp(130px, 21vw, 290px);
   color: #beceff;
-  opacity: 0;
-  animation: tet-constellation 16s linear infinite;
 }
 .tet-sagittarius { left: 4%; top: 25%; }
-.tet-libra { right: 4%; top: 28%; color: #a5e6ee; animation-delay: 5.5s; }
+.tet-libra { right: 4%; top: 28%; color: #a5e6ee; }
 .tet-constellation polyline {
   fill: none; stroke: currentColor; stroke-width: 1.25;
   stroke-linecap: round; stroke-linejoin: round;
   stroke-dasharray: 1; stroke-dashoffset: 1;
   animation: tet-constellation-lines 16s linear infinite;
 }
-.tet-libra polyline { animation-delay: 5.5s; }
-.tet-star-halo { fill: currentColor; opacity: .23; }
+.tet-star { transform-box: fill-box; transform-origin: center; animation: tet-star-spark 2.4s ease-in-out infinite; }
+.tet-star-halo { fill: currentColor; opacity: .26; }
 .tet-star-core { fill: #f4faff; }
+@keyframes tet-star-spark {
+  0%, 100% { opacity: .59; transform: scale(.32); }
+  42% { opacity: 1; transform: scale(1.13); }
+  66% { opacity: .79; transform: scale(.66); }
+}
 body.still .tet-constellations { display: none; }
 @keyframes tet-constellation {
   0%, 7%, 47%, 100% { opacity: 0; }
