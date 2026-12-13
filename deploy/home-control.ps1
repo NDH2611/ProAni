@@ -38,6 +38,7 @@ try{
    DC up -d --build --wait --wait-timeout 180
    DC exec -T web php -r "require 'api/core/database.php'; database()->exec(file_get_contents('/usr/local/share/proani/005_tet.sql'));"
    DC exec -T web php -r "require 'api/core/database.php'; database()->exec(file_get_contents('/usr/local/share/proani/006_tet_countdown.sql'));"
+   DC exec -T web php -r "require 'api/core/database.php'; database()->exec(file_get_contents('/usr/local/share/proani/007_tet_claim_window.sql'));"
    if(Test-Path -LiteralPath (Join-Path $root 'seed.json')){
      if(Test-Path (Join-Path $root 'ready.txt')){throw 'Unexpected seed; refuse duplicate import'}
      DC cp (Join-Path $root 'seed.json') 'web:/tmp/proani-home-seed.json'

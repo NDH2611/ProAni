@@ -30,7 +30,17 @@ function tetActionHandler(): never {
             }
         }
         if ($action === 'countdown' && $award === null) errorResponse('Chưa nhận lì xì.', 409);
-        successResponse(tetSchedule($award, (int)(microtime(true)*1000), $history));
+        $state = null;
+        if ($award === null) {
+            $read = $pdo->prepare('SELECT * FROM tet_draws WHERE user_id=?');
+            $read->execute([$uid]);
+            $row = $read->fetch();
+            if ($row) {
+                $state = tetDrawState($row);
+                if ($state['amount'] !== null) $award = $row;
+            }
+        }
+        successResponse(tetSchedule($award, (int)(microtime(true)*1000), $history, $state));
     }
     $revision = $request['revision'] ?? null;
     $slot = $request['slot'] ?? null;
@@ -51,20 +61,31 @@ function tetActionHandler(): never {
         $read = $pdo->prepare('SELECT * FROM tet_draws WHERE user_id=? FOR UPDATE');
         $read->execute([$uid]);
         $row = $read->fetch();
-        $before = [
-            'revision'=>(int)$row['revision'], 'used'=>(int)$row['shuffle_count'],
-            'deck'=>json_decode($row['envelopes'], true, 8, JSON_THROW_ON_ERROR),
-            'mode'=>$row['claim_mode'], 'amount'=>$row['amount'] === null ? null : (int)$row['amount']
-        ];
-        $after = tetApply($before, $action, $revision, $slot);
+        $before = tetDrawState($row);
+        $nowMs = (int)(microtime(true)*1000);
+        $now = intdiv($nowMs, 1000);
+        $window = tetWindow($before['startedAt'], $now);
+        if ($before['amount'] === null && $window['phase'] !== 'select'
+            && !($action === 'enter' && $window['phase'] === 'ready')) {
+            $pdo->rollBack();
+            successResponse(['windowUnavailable' => true]);
+        }
+        $state = $before;
+        if ($before['amount'] === null && $action === 'enter' && $before['startedAt'] === null) {
+            $state['startedAt'] = $now;
+        }
+        $after = $action === 'enter' && $before['startedAt'] !== null
+            ? $before : tetApply($state, $action, $revision, $slot);
         if ($after !== $before) {
-            $save = $pdo->prepare('UPDATE tet_draws SET revision=?, shuffle_count=?, envelopes=?, claim_mode=?, amount=? WHERE user_id=?');
-            $save->execute([$after['revision'], $after['used'], json_encode($after['deck'], JSON_THROW_ON_ERROR), $after['mode'], $after['amount'], $uid]);
+            $save = $pdo->prepare('UPDATE tet_draws SET revision=?, shuffle_count=?, envelopes=?, claim_mode=?, amount=?, selection_started_at=? WHERE user_id=?');
+            $save->execute([$after['revision'], $after['used'], json_encode($after['deck'], JSON_THROW_ON_ERROR), $after['mode'], $after['amount'], $after['startedAt'], $uid]);
         }
         $pdo->commit();
     } catch (Throwable $error) {
         if ($pdo->inTransaction()) $pdo->rollBack();
         throw $error;
     }
-    successResponse(tetActionResult($before, $after, $action, $slot));
+    successResponse(tetActionResult($before, $after, $action, $slot) + [
+        'serverNow' => $nowMs, 'window' => tetWindow($after['startedAt'], $now),
+    ]);
 }

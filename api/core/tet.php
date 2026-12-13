@@ -8,6 +8,24 @@ const TET_SECRET = 599000;
 const TET_SHUFFLE_LIMIT = 9;
 const TET_COUNTDOWN_STARTS_AT = '2026-12-13T00:00:00+07:00';
 const TET_FIRST_AWARD_YEAR = 2027;
+const TET_WINDOW_SECONDS = 72 * 3600;
+
+function tetWindow(?int $startedAt, int $now): array {
+    $opensAt = TetCalendar::newYear(TET_FIRST_AWARD_YEAR);
+    $offerEndsAt = $opensAt + TET_WINDOW_SECONDS;
+    $endsAt = $startedAt === null ? $offerEndsAt : $startedAt + TET_WINDOW_SECONDS;
+    $phase = $now < $opensAt ? 'waiting' : ($now >= $endsAt ? 'expired' : ($startedAt === null ? 'ready' : 'select'));
+    return ['phase' => $phase, 'endsAt' => $endsAt * 1000];
+}
+
+function tetDrawState(array $row): array {
+    return [
+        'revision'=>(int)$row['revision'], 'used'=>(int)$row['shuffle_count'],
+        'deck'=>json_decode($row['envelopes'], true, 8, JSON_THROW_ON_ERROR),
+        'mode'=>$row['claim_mode'], 'amount'=>$row['amount'] === null ? null : (int)$row['amount'],
+        'startedAt'=>isset($row['selection_started_at']) ? (int)$row['selection_started_at'] : null,
+    ];
+}
 
 function tetSecondsUntilOpen(?int $now = null): int {
     return max(0, TetCalendar::newYear(TET_FIRST_AWARD_YEAR) - ($now ?? time()));
@@ -25,7 +43,7 @@ function tetSharedHistory(array $awards): array {
     return $history;
 }
 
-function tetSchedule(?array $award, int $nowMs, array $history = []): array {
+function tetSchedule(?array $award, int $nowMs, array $history = [], ?array $state = null): array {
     $now = intdiv($nowMs, 1000);
     $opensAt = TetCalendar::newYear(TET_FIRST_AWARD_YEAR);
     $nextYear = (int) gmdate('Y', $now + 7 * 3600);
@@ -33,6 +51,7 @@ function tetSchedule(?array $award, int $nowMs, array $history = []): array {
     // This button always starts with a future Tết beyond the original award event.
     $nextYear = max(TET_FIRST_AWARD_YEAR + 1, $nextYear);
     $claim = $award ? ['mode' => $award['claim_mode'], 'amount' => (int)$award['amount']] : null;
+    $window = tetWindow($state['startedAt'] ?? null, $now);
 
     return [
         'serverNow' => $nowMs,
@@ -44,6 +63,8 @@ function tetSchedule(?array $award, int $nowMs, array $history = []): array {
         'claim' => $claim,
         'countdownOnly' => $claim !== null && (int)($award['countdown_only'] ?? 0) === 1,
         'history' => $history,
+        'window' => $window,
+        'selection' => $claim === null && $window['phase'] === 'select' ? tetPublic($state) : null,
     ];
 }
 

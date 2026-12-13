@@ -22,6 +22,14 @@ foreach ($dates as $year => $date) {
     check(TetCalendar::newYear($year) === strtotime("$year-$date 00:00:00 +0700"), "Vietnamese Tết $year");
 }
 check(tetSecondsUntilOpen($opens - 1) === 1 && tetSecondsUntilOpen($opens) === 0,'Opening uses midnight in Viet Nam');
+$offerEnd = $opens + 72*3600;
+check(tetWindow(null,$opens-1)['phase'] === 'waiting', 'Offer stays hidden before midnight');
+check(tetWindow(null,$opens) === ['phase'=>'ready','endsAt'=>$offerEnd*1000], 'Offer stays open for the first 72 hours');
+$startedAt = $offerEnd - 1;
+$selectionEnd = $startedAt + 72*3600;
+check(tetWindow(null,$offerEnd)['phase'] === 'expired', 'Unstarted accounts expire at the first deadline');
+check(tetWindow($startedAt,$offerEnd) === ['phase'=>'select','endsAt'=>$selectionEnd*1000], 'Starting just before expiry gives a full second window');
+check(tetWindow($startedAt,$selectionEnd-1)['phase'] === 'select' && tetWindow($startedAt,$selectionEnd)['phase'] === 'expired', 'Selection expires at its own deadline');
 $sharedHistory = tetSharedHistory([
     ['username'=>'hoa','amount'=>'599000'],
     ['username'=>'huong','amount'=>'250000'],
@@ -50,6 +58,9 @@ foreach ([2028, 2029, 2030, 2033, 2034, 2045, 2053] as $year) {
     check($after['history'] === $before['history'], "Countdown rollover preserves history in $year");
 }
 $initial=tetApply($empty,'enter',null,null,fixtureRoll(1));
+$selection = tetSchedule(null, $offerEnd*1000, [], $initial + ['startedAt'=>$startedAt]);
+check($selection['selection'] === tetPublic($initial), 'Active accounts can resume selection without exposing the deck');
+check(tetSchedule(null, $selectionEnd*1000, [], $initial + ['startedAt'=>$startedAt])['selection'] === null, 'Expired accounts cannot resume selection');
 check(count($initial['deck'])===9,'Initial deck size');
 $unique=array_values(array_unique($initial['deck']));
 sort($unique);

@@ -15,6 +15,7 @@ const Tet = (() => {
  const countdown = find('.tet-countdown');
  const clock = find('.tet-time');
  const collect = find('.tet-collect');
+ const claimClock = find('.tet-claim-clock');
  const nextYear = find('.tet-next-year');
  const historyDialog = find('.tet-history');
  const historyRows = find('.tet-history-rows');
@@ -85,6 +86,7 @@ const Tet = (() => {
   panel.dataset.phase = phase;
   countdown.hidden = phase !== 'countdown';
   collect.hidden = phase !== 'ready';
+  claimClock.hidden = !['ready','modes','play'].includes(phase);
   status.hidden = !status.textContent && phase !== 'play';
   modes.hidden = phase !== 'modes';
   play.hidden = phase !== 'play' && phase !== 'reveal';
@@ -106,6 +108,7 @@ const Tet = (() => {
  }
 
  function showAward(claim, animate = false) {
+  clearTimeout(timer);
   const amount = find('.tet-amount');
   const label = money.format(claim.amount) + ' vnđ';
   amount.textContent = label;
@@ -119,6 +122,29 @@ const Tet = (() => {
   amount.focus({preventScroll:true});
  }
 
+ function watchClaimWindow(window, serverNow) {
+  clearTimeout(timer);
+  const current = session;
+  const wallStart = Date.now();
+  const monotonicStart = performance.now();
+  function tick() {
+   if (current !== session) return;
+   const elapsed = Math.max(Date.now()-wallStart, performance.now()-monotonicStart);
+   const remaining = Math.max(0, window.endsAt-serverNow-elapsed);
+   const seconds = Math.ceil(remaining/1000);
+   const time = [Math.floor(seconds/3600), Math.floor(seconds/60)%60, seconds%60]
+    .map(value=>String(value).padStart(2,'0')).join(':');
+   claimClock.textContent = (window.phase==='ready'?'Hạn bấm nhận · ':'Hạn chọn lì xì · ') + time;
+   if (remaining > 0 || busy) {
+    timer = setTimeout(tick, remaining > 0 ? remaining%1000 || 1000 : 100);
+    return;
+   }
+   if (warning.open) warning.close('cancel');
+   schedule(true);
+  }
+  tick();
+ }
+
  async function schedule(next = false) {
   clearTimeout(timer);
   viewingNextYear = next;
@@ -126,11 +152,11 @@ const Tet = (() => {
   setStatus('Đang tải đồng hồ…');
   switchTo('loading');
   try {
-   const {countdownStartsAt, opensAt, nextCountdownStartsAt, nextOpensAt, serverNow, claim, history, countdownOnly} =
+   const {countdownStartsAt, opensAt, nextCountdownStartsAt, nextOpensAt, serverNow, claim, history, countdownOnly, window, selection} =
     await ProAniAuth.tetAction({action:pendingCountdown?'countdown':'schedule'});
    if (current !== session || viewingNextYear !== next) return;
    pendingCountdown = false;
-   next = viewingNextYear = next || countdownOnly;
+   next = viewingNextYear = next || countdownOnly || (!claim && window.phase === 'expired');
    setStatus();
    awards = history;
    if (claim) state = {claim};
@@ -139,16 +165,23 @@ const Tet = (() => {
     showAward(claim);
     return;
    }
+   if (!next && window.phase === 'select') {
+    state = selection;
+    switchTo('modes');
+    watchClaimWindow(window, serverNow);
+    find('.tet-fixed').focus({preventScroll:true});
+    return;
+   }
+   if (!next && window.phase === 'ready') {
+    switchTo('ready');
+    watchClaimWindow(window, serverNow);
+    collect.focus({preventScroll:true});
+    return;
+   }
    const deadline = next ? nextOpensAt : opensAt;
    const sandDuration = deadline - (next ? nextCountdownStartsAt : countdownStartsAt);
    const wallStart = Date.now();
    const monotonicStart = performance.now();
-   const duration = Math.max(0, deadline - serverNow);
-   if (duration === 0 && !next) {
-    switchTo('ready');
-    collect.focus({preventScroll:true});
-    return;
-   }
    switchTo('countdown');
    function update() {
     if (current !== session) return;
@@ -171,8 +204,7 @@ const Tet = (() => {
     switchTo('finale');
     const finish = () => {
      if (current !== session) return;
-     switchTo('ready');
-     collect.focus({preventScroll:true});
+     schedule();
     };
     if (motionAllowed()) sky.finale(finish);
     else finish();
@@ -402,7 +434,12 @@ const Tet = (() => {
     action === 'shuffle' ? animateShuffle() : null
    ]);
    if (current !== session) return;
+   if (response.windowUnavailable) {
+    await schedule();
+    return;
+   }
    if (response.claim) {
+    clearTimeout(timer);
     state = response;
     if (!response.applied) {
      await schedule();
@@ -423,6 +460,7 @@ const Tet = (() => {
     ? 'Đã tráo mệnh giá. Chọn một bao để mở.'
     : 'Bộ lì xì đã thay đổi hoặc đã hết lượt tráo. Hãy chọn lại.');
    switchTo(action === 'enter' ? 'modes' : 'play');
+   if(action === 'enter') watchClaimWindow(response.window, response.serverNow);
    if (action === 'shuffle' && response.applied && response.secret) celebrateSecret();
   } catch (error) {
    if (current !== session) return;

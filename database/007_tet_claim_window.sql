@@ -1,0 +1,1 @@
+ALTER TABLE tet_draws ADD COLUMN IF NOT EXISTS selection_started_at BIGINT UNSIGNED NULL;
