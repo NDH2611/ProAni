@@ -10,6 +10,7 @@ const Tet = (() => {
  const rewardPaper = find('.tet-reveal');
  const grid = find('.tet-grid');
  const shuffle = find('.tet-shuffle');
+ const warning = find('.tet-secret-warning');
  const retry = find('.tet-retry');
  const canvas = find('.tet-sky');
  const starsCanvas = find('.tet-stars');
@@ -99,6 +100,7 @@ const Tet = (() => {
  async function animateShuffle() {
   if (!motionAllowed() || !grid.animate) return;
   const current = session;
+  screen.dataset.shuffling = 'true';
   const papers = envelopes.map(button => button.firstElementChild);
   const seals = papers.map(paper => paper.querySelector('.tet-seal'));
   const boxes = papers.map(paper => paper.getBoundingClientRect());
@@ -170,6 +172,7 @@ const Tet = (() => {
   });
   activeFlights.forEach(animation=>animation.cancel());
   orbit.remove();
+  if (current === session) delete screen.dataset.shuffling;
  }
 
  function celebrateSecret() {
@@ -338,7 +341,14 @@ const Tet = (() => {
   envelopes[0].focus({preventScroll:true});
  };
  find('.tet-modes-back').onclick = () => { setStatus(); switchTo('modes'); find('.tet-fixed').focus(); };
- shuffle.onclick = () => run('shuffle');
+ shuffle.onclick = () => {
+  if (!state?.secret) { run('shuffle'); return; }
+  warning.returnValue = 'cancel';
+  warning.showModal();
+ };
+ warning.addEventListener('close', () => {
+  if (warning.returnValue === 'confirm' && phase === 'play') run('shuffle');
+ });
  retry.onclick = () => run('enter');
 
  return {
@@ -354,7 +364,7 @@ const Tet = (() => {
     button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
    });
    busy = false;
-   stopSky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>busy);
+   stopSky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>busy, ()=>screen.dataset.shuffling==='true');
    refreshTetConstellations();
    run('enter');
   },
@@ -366,6 +376,8 @@ const Tet = (() => {
    confetti = [];
    stopSky();
    phase = null;
+   delete screen.dataset.shuffling;
+   if (warning.open) warning.close('cancel');
    busy = false;
   }
  };
@@ -374,7 +386,7 @@ const Tet = (() => {
 function enterTet() { Tet.enter(); }
 function leaveTet() { Tet.leave(); }
 
-function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing) {
+function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing, isShuffling) {
  const ctx = canvas.getContext('2d');
  const starsCtx = starsCanvas.getContext('2d');
  const lettersCtx = letterCanvas.getContext('2d');
@@ -388,7 +400,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  ];
  const shells = ['circle','heart'];
  const atlas = new Image();
- atlas.src = 'assets/media/ui/tet-shells.png';
+ atlas.src = 'assets/media/ui/tet-shells.png?v=2';
  const shellTile = 192;
  const shellFall = 48;
  const pick = list => list[Math.floor(Math.random()*list.length)];
@@ -482,7 +494,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    layer.width=Math.round(width*scale);
    layer.height=Math.round(layer.clientHeight*scale);
   }
-  sizeFireworkCanvas(lowResolution?270000:430000);
+  sizeFireworkCanvas(lowResolution?405000:640000);
   starsCtx.setTransform(scale,0,0,scale,0,0);
   lettersCtx.setTransform(scale,0,0,scale,0,0);
   for(const [x,y,z] of stars){
@@ -544,6 +556,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   raf=requestAnimationFrame(draw);
   if(lastSample!==undefined) frameInterval=.86*frameInterval+.14*Math.min(60,now-lastSample);
   lastSample=now;
+  if(isShuffling()){last=now;return;}
   const foregroundBusy=isRevealing();
   const lightMode=foregroundBusy||frameInterval>22;
   if(now-(last??-Infinity)<(lightMode?53:32))return;
@@ -559,7 +572,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   tick+=delta;
   if(!lowResolution&&tick>900&&frameInterval>23){
    lowResolution=true;
-   sizeFireworkCanvas(270000);
+   sizeFireworkCanvas(405000);
   }
   // Clear the sky without blending a translucent rectangle over the whole canvas.
   ctx.clearRect(0,0,width,height);
