@@ -58,14 +58,14 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
   width: clamp(112px, 22vw, 168px);
   height: auto;
   margin: 0 auto;
-  filter: drop-shadow(0 0 17px #ffbc6542);
+  filter: drop-shadow(0 8px 9px #0506189c);
 }
 .tet-sand-upper,.tet-sand-lower {
   transform-box: view-box;
   transition: transform 1s linear;
 }
-.tet-sand-upper { transform-origin: 60px 79px; transform: scaleY(calc(1 - var(--tet-sand-level))); }
-.tet-sand-lower { transform-origin: 60px 142px; transform: scaleY(var(--tet-sand-level)); }
+.tet-sand-upper { transform-origin: 60px 110px; transform: scaleY(calc(1 - var(--tet-sand-level))); }
+.tet-sand-lower { transform-origin: 60px 200px; transform: scaleY(var(--tet-sand-level)); }
 .tet-sand-stream { animation: tet-sand-fall .31s linear infinite; }
 body.still .tet-sand-stream { animation-play-state: paused; }
 @keyframes tet-sand-fall { to { stroke-dashoffset: -7; } }
