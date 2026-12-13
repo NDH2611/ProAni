@@ -2,6 +2,7 @@
 const Tet = (() => {
  const screen = document.getElementById('tet');
  const find = selector => screen.querySelector(selector);
+ const panel = find('.tet-panel');
  const status = find('.tet-status');
  const modes = find('.tet-modes');
  const play = find('.tet-play');
@@ -51,9 +52,9 @@ const Tet = (() => {
  }
 
  function render() {
+  panel.dataset.phase = phase;
   modes.hidden = phase !== 'modes';
   play.hidden = phase !== 'play' && phase !== 'reveal';
-  find('.tet-actions').hidden = phase === 'reveal';
   result.hidden = phase !== 'result' && phase !== 'center';
   result.dataset.centered = String(phase === 'center');
   retry.hidden = phase !== 'error';
@@ -63,7 +64,7 @@ const Tet = (() => {
   find('.tet-modes-back').disabled = locked;
   shuffle.disabled = locked || state?.remaining === 0;
   shuffle.textContent = `Lượt tráo còn ${state?.remaining ?? 9}/9`;
-  find('.tet-secret').hidden = !state?.secret || phase !== 'play';
+  if (phase !== 'reveal') find('.tet-secret').hidden = !state?.secret || phase !== 'play';
  }
 
  function switchTo(next) {
@@ -129,7 +130,6 @@ const Tet = (() => {
 
  async function revealOtherEnvelopes(values, slot, current) {
   switchTo('reveal');
-  setStatus();
   envelopes[slot].dataset.selected = 'true';
   for (const [index, button] of envelopes.entries()) {
    if (index === slot) continue;
@@ -161,26 +161,30 @@ const Tet = (() => {
    flights = [move];
    await move.finished.catch(()=>{});
    if (current !== session) return;
-   if (jackpot) {
-    for (let step=1;step<=4;step++) {
-     const distance = step*3;
-     const pulse = paper.animate([
-      {transform:'none',filter:'brightness(1)'},
-      {transform:`translateX(-${distance}px) rotate(-${step*1.3}deg)`,filter:'brightness(1.26)'},
-      {transform:`translateX(${distance}px) rotate(${step*1.3}deg)`,filter:`brightness(${1.24+step*.14}) drop-shadow(0 0 ${step*4}px #ffd56b)`},
-      {transform:`translateX(-${distance*.6}px)`,filter:'brightness(1.1)'},
-      {transform:'none',filter:'brightness(1)'}
-     ],{duration:330});
-     flights = [pulse];
-     await new Promise(resolve => setTimeout(resolve, 83));
+   for (let step=1;step<=4;step++) {
+    const distance = step*(jackpot?3.8:2.7);
+    const duration = 460+step*62;
+    const glow = jackpot?'#ffd56b':'#fff4de';
+    const pulse = paper.animate([
+     {transform:'none',filter:'brightness(1)',offset:0},
+     {transform:`translateX(-${distance}px) rotate(-${step*1.4}deg)`,filter:'brightness(1.24)',offset:.18},
+     {transform:`translateX(${distance}px) rotate(${step*1.4}deg)`,filter:`brightness(${1.22+step*.14}) drop-shadow(0 0 ${step*4}px ${glow})`,offset:.38},
+     {transform:`translateX(-${distance*.76}px) rotate(-${step}deg)`,filter:'brightness(1.22)',offset:.56},
+     {transform:`translateX(${distance*.58}px)`,filter:'brightness(1.1)',offset:.74},
+     {transform:`translateX(-${distance*.25}px)`,filter:'brightness(1)',offset:.88},
+     {transform:'none',filter:'brightness(1)',offset:1}
+    ],{duration});
+    flights = [pulse];
+    if (jackpot) {
+     await new Promise(resolve => setTimeout(resolve, duration*.16));
      if (current !== session) return;
      result.dataset.golden = 'true';
-     await new Promise(resolve => setTimeout(resolve, 165));
+     await new Promise(resolve => setTimeout(resolve, duration*.58));
      if (current !== session) return;
      result.dataset.golden = 'false';
-     await pulse.finished.catch(()=>{});
-     if (current !== session) return;
     }
+    await pulse.finished.catch(()=>{});
+    if (current !== session) return;
    }
   } else {
    await new Promise(resolve => setTimeout(resolve, 300));
@@ -191,7 +195,7 @@ const Tet = (() => {
   if (busy) return;
   busy = true;
   const current = session;
-  setStatus(action === 'enter' ? 'Đang chuẩn bị lì xì…' : action === 'shuffle' ? 'Đang tráo lì xì…' : '');
+  if (action !== 'draw') setStatus(action === 'enter' ? 'Đang chuẩn bị lì xì…' : action === 'shuffle' ? 'Đang tráo lì xì…' : '');
   render();
   try {
    const [response] = await Promise.all([
@@ -561,11 +565,14 @@ function refreshTetConstellations() {
     const halo = document.createElementNS(ns,'circle');
     halo.setAttribute('r','5');
     halo.classList.add('tet-star-halo');
-    const core = document.createElementNS(ns,'polygon');
-    core.setAttribute('points',rays);
-    core.classList.add('tet-star-core');
-    star.append(halo,core);
-    anchor.append(star);
+    const raysShape = document.createElementNS(ns,'polygon');
+    raysShape.setAttribute('points',rays);
+    raysShape.classList.add('tet-star-core');
+    const point = document.createElementNS(ns,'circle');
+    point.setAttribute('r','1.8');
+    point.classList.add('tet-star-point');
+    star.append(halo,raysShape);
+    anchor.append(star,point);
     view.append(anchor);
    }
   }
