@@ -12,13 +12,16 @@ const Tet = (() => {
  const shuffle = find('.tet-shuffle');
  const warning = find('.tet-secret-warning');
  const retry = find('.tet-retry');
+ const countdown = find('.tet-countdown');
+ const clock = find('.tet-time');
+ const collect = find('.tet-collect');
  const canvas = find('.tet-sky');
  const starsCanvas = find('.tet-stars');
  const letterCanvas = find('.tet-letter-sky');
  const money = new Intl.NumberFormat('vi-VN');
  const sealWords = ['Trường','Sinh','Bất','Lão','Vạn','Sự','Tất','Thành','Công'];
  const envelopes = [];
- let state, phase, busy, session = 0, stopSky = () => {};
+ let state, phase, busy, timer, session = 0, sky;
  let flights = [];
  let confetti = [];
 
@@ -73,11 +76,14 @@ const Tet = (() => {
  rewardPaper.append(paper(sealWords[0]));
  function setStatus(message = '') {
   status.textContent = message;
-  status.hidden = !message;
+  status.hidden = !message && phase !== 'play';
  }
 
  function render() {
   panel.dataset.phase = phase;
+  countdown.hidden = phase !== 'countdown';
+  collect.hidden = phase !== 'ready';
+  status.hidden = !status.textContent && phase !== 'play';
   modes.hidden = phase !== 'modes';
   play.hidden = phase !== 'play' && phase !== 'reveal';
   result.hidden = phase !== 'result' && phase !== 'center';
@@ -95,6 +101,55 @@ const Tet = (() => {
  function switchTo(next) {
   phase = next;
   render();
+ }
+
+ async function schedule() {
+  const current = session;
+  setStatus('Đang tải đồng hồ…');
+  switchTo('loading');
+  try {
+   const {remainingSeconds} = await ProAniAuth.tetAction({action:'schedule'});
+   if (current !== session) return;
+   setStatus();
+   if (remainingSeconds === 0) {
+    switchTo('ready');
+    collect.focus({preventScroll:true});
+    return;
+   }
+   const duration = remainingSeconds * 1000;
+   const deadline = performance.now() + duration;
+   switchTo('countdown');
+   function update() {
+    if (current !== session) return;
+    const remaining = Math.max(0, deadline - performance.now());
+    const seconds = Math.ceil(remaining / 1000);
+    const days = Math.floor(seconds / 86400);
+    const digits = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
+    clock.textContent = (days ? `${days} ngày ` : '') + digits.map(value=>String(value).padStart(2,'0')).join(':');
+    // Turn over the visual sand level every minute during the long wait.
+    const pour = Math.min(1, 1 - (remaining % 60000 || 60000) / Math.min(duration, 60000));
+    countdown.style.setProperty('--tet-sand-level', Math.max(0, pour));
+    if (remaining > 0) {
+     timer = setTimeout(update, remaining % 1000 || 1000);
+     return;
+    }
+    switchTo('finale');
+    const finish = () => {
+     if (current !== session) return;
+     switchTo('ready');
+     collect.focus({preventScroll:true});
+    };
+    if (motionAllowed()) sky.finale(finish);
+    else finish();
+   }
+   update();
+  } catch (error) {
+   if (current !== session) return;
+   setStatus(error.status === 401
+    ? 'Phiên đã hết hạn. Quay lại và đăng nhập lại.'
+    : 'Chưa tải được đồng hồ. Hãy thử lại.');
+   switchTo('error');
+  }
  }
 
  async function animateShuffle() {
@@ -274,7 +329,7 @@ const Tet = (() => {
   if (busy) return;
   busy = true;
   const current = session;
-  if (action !== 'draw') setStatus(action === 'enter' ? 'Đang chuẩn bị lì xì…' : action === 'shuffle' ? 'Đang tráo lì xì…' : '');
+  if (action !== 'draw') setStatus(action === 'enter' ? 'Đang chuẩn bị lì xì…' : '');
   render();
   try {
    const [response] = await Promise.all([
@@ -328,6 +383,7 @@ const Tet = (() => {
  }
 
  find('.tet-fixed').onclick = () => run('fixed');
+ collect.onclick = () => { switchTo('loading'); run('enter'); };
  find('.tet-random').onclick = async () => {
   switchTo('play');
   setStatus('Chọn một bao để mở.');
@@ -349,7 +405,7 @@ const Tet = (() => {
  warning.addEventListener('close', () => {
   if (warning.returnValue === 'confirm' && phase === 'play') run('shuffle');
  });
- retry.onclick = () => run('enter');
+ retry.onclick = () => state ? run('enter') : schedule();
 
  return {
   enter() {
@@ -364,9 +420,9 @@ const Tet = (() => {
     button.setAttribute('aria-label', 'Mở bao lì xì số ' + (slot + 1));
    });
    busy = false;
-   stopSky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>busy, ()=>screen.dataset.shuffling==='true');
+   sky = startTetSky(canvas, starsCanvas, letterCanvas, motionAllowed, ()=>busy, ()=>screen.dataset.shuffling==='true');
    refreshTetConstellations();
-   run('enter');
+   schedule();
   },
   leave() {
    ++session;
@@ -374,7 +430,8 @@ const Tet = (() => {
    flights = [];
    confetti.forEach(animation => animation.cancel());
    confetti = [];
-   stopSky();
+   clearTimeout(timer);
+   sky?.stop();
    phase = null;
    delete screen.dataset.shuffling;
    if (warning.open) warning.close('cancel');
@@ -406,8 +463,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  const pick = list => list[Math.floor(Math.random()*list.length)];
  const between = (min,max) => min + Math.random()*(max-min);
  const sprites = new Map();
- const reserved = {main:0, left:0, right:0};
- let greeting = null;
+ const reserved = {main:0, left:0, right:0, shuffle:0, finale:0};
+ let greeting = null, finale = null, nextShuffle = 0, wasShuffling = false;
  const upperCorners = [
   {lane:'left', x:.12, next:0},
   {lane:'right', x:.88, next:0}
@@ -489,6 +546,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   nextShow=tick;
   nextLow=tick+1050;
   nextSide=tick+750;
+  nextShuffle=tick;
+  if (finale) finale.start = null;
   const scale=Math.min(1,Math.sqrt(430000/Math.max(1,width*height)));
   for(const layer of [starsCanvas,letterCanvas]){
    layer.width=Math.round(width*scale);
@@ -516,9 +575,8 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   bursts.push({x,y,size,age:0,life:between(1500,1950),lane,count,column,row});
  }
 
- function launch(kind,fx,fy,size,delay=0,palette=pick(palettes),lane='main'){
+ function launch(kind,fx,fy,size,delay=0,palette=pick(palettes),lane='main',layerCount=Math.floor(between(2,6))){
   let x=width*fx, y=height*fy;
-  const layerCount=Math.floor(between(2,6));
   const layers=Array.from({length:layerCount},(_,i)=>{
    const radius=.24+.76*(i+1)/layerCount;
    return [Math.round((size<100?33:58)*radius),radius];
@@ -526,7 +584,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   if(kind!=='text'){
    // Reserve enough particles before liftoff so a rocket always bursts on arrival.
    const count=layers.reduce((total,[amount])=>total+amount,0);
-   const limit=lane==='main'?(frameInterval>21?225:350):118;
+   const limit=lane==='finale'?1240:lane==='main'?(frameInterval>21?225:350):118;
    if(reserved[lane]+count>limit)return false;
    reserved[lane]+=count;
    size=Math.min(size,(width-24)/2,(height-shellFall-24)/2);
@@ -547,6 +605,16 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   launch('text',.5,Math.max(58,Math.min(110,height*.13))/height,Math.min(width*.91,760),160,palettes[0]);
  }
 
+ function launchFinale(){
+  const size=Math.min(width*.16,height*.235,240);
+  const positions=[[.5,.39],[.21,.32],[.79,.32],[.33,.58],[.67,.58],[.5,.49]];
+  for(const [index,[x,y]] of positions.entries()){
+   launch(index%3===1?'heart':'circle',x,y,size*(index===0?1.18:.83),
+    index*145,palettes[index%3===1?1:0],'finale',index%2===0?5:4);
+  }
+  launch('text',.5,Math.max(58,Math.min(110,height*.13))/height,Math.min(width*.91,760),260,palettes[0]);
+ }
+
  function paintDot(sprite,x,y,size,alpha){
   ctx.globalAlpha=alpha;
   ctx.drawImage(sprite,x-size/2,y-size/2,size,size);
@@ -556,21 +624,26 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   raf=requestAnimationFrame(draw);
   if(lastSample!==undefined) frameInterval=.86*frameInterval+.14*Math.min(60,now-lastSample);
   lastSample=now;
-  if(isShuffling()){last=now;return;}
+  const shuffling=isShuffling();
   const foregroundBusy=isRevealing();
-  const lightMode=foregroundBusy||frameInterval>22;
-  if(now-(last??-Infinity)<(lightMode?53:32))return;
+  const lightMode=shuffling||foregroundBusy||frameInterval>22;
+  if(now-(last??-Infinity)<(shuffling?47:lightMode?53:32))return;
   const delta=Math.min(80,now-(last??now));
   last=now;
   if(!allowMotion()){
    if(wasMoving){ctx.clearRect(0,0,width,height);lettersCtx.clearRect(0,0,width,letterHeight);}
    wasMoving=false;
    hadLetters=false;
+   if(finale){
+    const finish=finale.finish;
+    finale=null;
+    finish();
+   }
    return;
   }
   wasMoving=true;
   tick+=delta;
-  if(!lowResolution&&tick>900&&frameInterval>23){
+  if(!lowResolution&&!shuffling&&!finale&&tick>900&&frameInterval>23){
    lowResolution=true;
    sizeFireworkCanvas(405000);
   }
@@ -579,17 +652,36 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
   if(hadLetters)lettersCtx.clearRect(0,0,width,letterHeight);
   hadLetters=false;
 
+  if(shuffling&&!wasShuffling)nextShuffle=tick;
+  wasShuffling=shuffling;
+  if(shuffling&&tick>=nextShuffle){
+   const fx=side++%2===0?.16:.84;
+   const fired=launch(pick(shells),fx,between(.19,.39),Math.min(width*.1,94),0,pick(palettes),'shuffle',2);
+   nextShuffle=tick+(fired?1500:220);
+  }
+  if(finale){
+   if(finale.start===null){
+    finale.start=tick;
+    launchFinale();
+    nextShow=tick+5000;
+   }
+   if(tick-finale.start>=3900){
+    const finish=finale.finish;
+    finale=null;
+    finish();
+   }
+  }
   for(const corner of upperCorners){
-   if(foregroundBusy||tick<corner.next)continue;
+   if(foregroundBusy||shuffling||finale||tick<corner.next)continue;
    const fired=launch(pick(shells),corner.x,between(.12,.21),Math.min(width*.082,95),0,pick(palettes),corner.lane);
    corner.next=tick+(fired?between(1750,2450):160);
   }
-  if(!foregroundBusy && tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
-  if(!lightMode && tick>=nextLow){
+  if(!foregroundBusy&&!shuffling&&!finale&&tick>=nextShow){launchShow();nextShow=tick+between(6100,7200);}
+  if(!lightMode&&!finale&&tick>=nextLow){
    const fired=launch(pick(shells),between(.35,.65),between(.65,.79),Math.min(width*.155,190));
    nextLow=tick+(fired?between(690,1090):180);
   }
-  if(!lightMode && tick>=nextSide){
+  if(!lightMode&&!finale&&tick>=nextSide){
    const fx=side%2===0?between(.10,.19):between(.81,.90);
    const fired=launch(pick(shells),fx,between(.39,.79),Math.min(width*.085,110));
    if(fired)side++;
@@ -612,7 +704,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    const rocket=rockets[i];rocket.age+=delta;
    if(rocket.age<0)continue;
    const p=Math.min(1,rocket.age/rocket.duration);
-   for(let trail=3;trail>=0;trail--){
+   for(let trail=shuffling?1:3;trail>=0;trail--){
     const step=Math.max(0,p-trail*.023);
     paintDot(rocket.sprite,rocket.fromX+(rocket.x-rocket.fromX)*step,
      rocket.fromY+(rocket.y-rocket.fromY)*(1-(1-step)**1.55),11-trail*1.7,.95/(trail+1));
@@ -631,13 +723,14 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
    if(!atlas.naturalWidth)continue;
    const {x,y,age,size,column,row}=group;
    const fade=Math.min(1,(1-t)*2.6);
-   for(let trail=1;trail>=0;trail--){
-    const at=Math.max(0,age-trail*80);
+   for(let trail=shuffling?0:2;trail>=0;trail--){
+    const at=age-trail*108;
+    if(at<=0)continue;
     const radius=size*(1-Math.exp(-at/660));
     const span=radius*shellTile/84;
     if(span<1)continue;
     const centerY=y+(at/group.life)**2*shellFall;
-    ctx.globalAlpha=trail?fade*.28:fade;
+    ctx.globalAlpha=trail?fade*(trail===1?.34:.17)*Math.min(1,t*4):fade;
     ctx.drawImage(atlas,column*shellTile,row*shellTile,shellTile,shellTile,x-span/2,centerY-span/2,span,span);
    }
   }
@@ -658,7 +751,10 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  resize();
  window.addEventListener('resize',resize);
  raf=requestAnimationFrame(draw);
- return ()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);};
+ return {
+  finale(finish){finale={start:null,finish};},
+  stop(){cancelAnimationFrame(raf);window.removeEventListener('resize',resize);}
+ };
 }
 
 function refreshTetConstellations() {

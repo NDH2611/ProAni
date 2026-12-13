@@ -4,6 +4,11 @@ declare(strict_types=1);
 const TET_VALUES = [7000, 9000, 59000, 99000, 199000, 299000, 399000, 499000];
 const TET_SECRET = 599000;
 const TET_SHUFFLE_LIMIT = 9;
+const TET_OPENS_AT = '2027-02-06T00:00:00+07:00';
+
+function tetSecondsUntilOpen(?int $now = null): int {
+    return max(0, (new DateTimeImmutable(TET_OPENS_AT))->getTimestamp() - ($now ?? time()));
+}
 
 function tetDeck(bool $manual, ?callable $roll = null): array {
     $roll ??= 'random_int';

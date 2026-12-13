@@ -9,12 +9,19 @@ function tetActionHandler(): never {
     session_write_close();
     $request = authJson();
     $action = $request['action'] ?? null;
+    $seconds = tetSecondsUntilOpen();
+    if ($action === 'schedule') {
+        successResponse(['remainingSeconds' => $seconds]);
+    }
     $revision = $request['revision'] ?? null;
     $slot = $request['slot'] ?? null;
     if (!in_array($action, ['enter', 'shuffle', 'fixed', 'draw'], true)
         || ($action !== 'enter' && (!is_int($revision) || $revision < 1))
         || ($action === 'draw' && (!is_int($slot) || $slot < 0 || $slot > 8))) {
         errorResponse('Invalid Tet action', 400);
+    }
+    if ($seconds > 0) {
+        errorResponse('Lì xì sẽ mở vào giao thừa.', 403);
     }
 
     $pdo = database();

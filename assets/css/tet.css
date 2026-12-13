@@ -24,15 +24,49 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
 .tet-panel:is([data-phase=play],[data-phase=reveal]) > .tet-status {
   block-size: 2.55em;
   align-content: center;
+  transform: translateY(-7px);
+}
+.tet-countdown { --tet-sand-level: 0; padding-top: clamp(8px, 5vh, 46px); }
+.tet-hourglass {
+  display: block;
+  width: clamp(112px, 22vw, 168px);
+  height: auto;
+  margin: 0 auto;
+  filter: drop-shadow(0 0 17px #ffbc6542);
+}
+.tet-sand-upper,.tet-sand-lower {
+  transform-box: view-box;
+  transition: transform 1s linear;
+}
+.tet-sand-upper { transform-origin: 60px 79px; transform: scaleY(calc(1 - var(--tet-sand-level))); }
+.tet-sand-lower { transform-origin: 60px 142px; transform: scaleY(var(--tet-sand-level)); }
+.tet-sand-stream { animation: tet-sand-fall .31s linear infinite; }
+body.still .tet-sand-stream { animation-play-state: paused; }
+@keyframes tet-sand-fall { to { stroke-dashoffset: -7; } }
+.tet-time {
+  margin: 16px 0 0;
+  color: #ffedc5;
+  text-shadow: 0 2px 18px #e8ab6e57;
+  font: bold clamp(25px, 5.6vw, 49px)/1.15 'Times New Roman',Times,serif;
+  font-variant-numeric: tabular-nums;
 }
 .tet-modes,.tet-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-secret-warning button) {
+#tet :is(.tet-modes button,.tet-actions button,.tet-retry,.tet-secret-warning button,.tet-collect) {
   border: 1px solid #ffca885e;
   border-radius: 12px;
   padding: 12px;
   font: bold 17px/1.25 'Times New Roman',Times,serif;
   color: #fff0d2;
   background: linear-gradient(#782134,#4b1029);
+}
+#tet .tet-collect {
+  margin-top: clamp(54px, 15vh, 146px);
+  padding: 15px 28px;
+  background: linear-gradient(#ffdb90,#eaa94f);
+  color: #481c22;
+  font-size: clamp(18px, 3.8vw, 24px);
+  box-shadow: 0 0 28px #fcb75a54;
+  animation: tet-result-fade .35s ease-out both;
 }
 #tet .tet-fixed { background: linear-gradient(#ffdb90,#f2ba61); color: #481c22; }
 .tet-fixed strong { display: block; font-size: 23px; }
@@ -54,7 +88,7 @@ body[data-screen=tet] > :is(#background, #trail) { visibility: hidden; }
   grid-template-columns: repeat(3,minmax(0,1fr));
   gap: clamp(20px, 2.2vw, 30px);
   max-width: 470px;
-  margin: 0 auto 16px;
+  margin: 0 auto 25px;
   perspective: 650px;
 }
 #tet .tet-envelope {
