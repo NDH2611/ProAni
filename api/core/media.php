@@ -54,10 +54,17 @@ function mediaEncrypt($in,$out,string $key,int $size): void {
     [$state,$header]=sodium_crypto_secretstream_xchacha20poly1305_init_push($key);mediaWrite($out,$header);$left=$size;
     while($left>0){$plain=mediaRead($in,min(MEDIA_CHUNK,$left));$left-=strlen($plain);$enc=sodium_crypto_secretstream_xchacha20poly1305_push($state,$plain,'',$left===0?SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL:0);mediaWrite($out,pack('N',strlen($enc)).$enc);}
 }
-function mediaDecrypt($in,$out,string $key,int $size,?string $expectedHash=null): void {
+function mediaDecrypt($in,$out,string $key,int $size,?string $expectedHash=null, ?array $range=null): void {
     $hash=$expectedHash===null?null:hash_init('sha256');
     $state=sodium_crypto_secretstream_xchacha20poly1305_init_pull(mediaRead($in,24),$key);$left=$size;
-    while($left>0){$len=unpack('N',mediaRead($in,4))[1];$expected=min(MEDIA_CHUNK,$left);if($len!==$expected+17)throw new RuntimeException('Invalid chunk');$r=sodium_crypto_secretstream_xchacha20poly1305_pull($state,mediaRead($in,$len));if($r===false)throw new RuntimeException('Media authentication failed');[$plain,$tag]=$r;$left-=strlen($plain);if($tag!==($left===0?SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL:0))throw new RuntimeException('Invalid final tag');if($hash!==null)hash_update($hash,$plain);if($out!==null)mediaWrite($out,$plain);}
+    while($left>0){$len=unpack('N',mediaRead($in,4))[1];$expected=min(MEDIA_CHUNK,$left);if($len!==$expected+17)throw new RuntimeException('Invalid chunk');$r=sodium_crypto_secretstream_xchacha20poly1305_pull($state,mediaRead($in,$len));if($r===false)throw new RuntimeException('Media authentication failed');[$plain,$tag]=$r;$left-=strlen($plain);if($tag!==($left===0?SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL:0))throw new RuntimeException('Invalid final tag');if($hash!==null)hash_update($hash,$plain);if($out!==null){
+        if($range===null)mediaWrite($out,$plain);
+        else{
+            $chunkStart=$size-$left-strlen($plain);
+            $start=max($chunkStart,$range[0]);$end=min($size-$left-1,$range[1]);
+            if($start<=$end)mediaWrite($out,substr($plain,$start-$chunkStart,$end-$start+1));
+        }
+    }}
     if(fread($in,1)!=='')throw new RuntimeException('Trailing media data');
     if($hash!==null&&!hash_equals($expectedHash,hash_final($hash)))throw new RuntimeException('Media identity mismatch');
 }

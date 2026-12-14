@@ -906,7 +906,7 @@ function startTetSky(canvas, starsCanvas, letterCanvas, allowMotion, isRevealing
  };
 }
 
-function refreshTetConstellations() {
+function refreshTetConstellations(sky = document.querySelector('#tet .tet-constellations')) {
  const views = [
   ['sagittarius',
    [[48,24],[80,49],[96,51],[111,32],[115,91],[145,96],[171,85],[192,25],[188,116],
@@ -918,7 +918,6 @@ function refreshTetConstellations() {
    [[0,1,2,0,5,6,7],[2,3,4]]]
  ];
  const ns = 'http://www.w3.org/2000/svg';
- const sky = document.querySelector('.tet-constellations');
  for (const [sign, points, links] of views) {
   const view = sky.querySelector('.tet-' + sign);
   if (!view.hasChildNodes()) {

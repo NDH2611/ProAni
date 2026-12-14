@@ -14,7 +14,8 @@ try{
  $db=database();$db->exec("SET time_zone = '+00:00'");if($db->query('SELECT DATABASE()')->fetchColumn()!=='proani')throw new RuntimeException('Unexpected target');
  $db->beginTransaction();
  if((int)$db->query('SELECT COUNT(*) FROM users')->fetchColumn()!==0||(int)$db->query('SELECT COUNT(*) FROM shared_books WHERE revision<>0 OR content IS NOT NULL OR updated_by IS NOT NULL OR page_versions IS NOT NULL')->fetchColumn()!==0||(int)$db->query('SELECT COUNT(*) FROM shared_books')->fetchColumn()!==4)throw new RuntimeException('Target not empty; never overwrite');
- if(in_array('wishes',$books,true))$db->exec("INSERT INTO shared_books (book_id) VALUES ('wishes')");
+ $addBook=$db->prepare('INSERT INTO shared_books (book_id) VALUES (?)');
+ foreach(array_diff($books,PROANI_LEGACY_BOOK_IDS) as $book)$addBook->execute([$book]);
  foreach($columns as $table=>$cols){$normalize($data[$table],$cols);if($table==='users'){$sql='INSERT INTO users ('.implode(',',$cols).') VALUES (?,?,?,?)';$s=$db->prepare($sql);foreach($data[$table] as $r)$s->execute(array_map(fn($c)=>$r[$c],$cols));}else{$rest=array_slice($cols,1);$s=$db->prepare('UPDATE shared_books SET '.implode(',',array_map(fn($c)=>$c.'=?',$rest)).' WHERE book_id=?');foreach($data[$table] as $r)$s->execute([...array_map(fn($c)=>$r[$c],$rest),$r['book_id']]);}
  if($normalize($db->query('SELECT '.implode(',',$cols).' FROM '.$table)->fetchAll(),$cols)!==$normalize($data[$table],$cols))throw new RuntimeException('Row mismatch');}
  if(array_key_exists('tet_draws',$data)){

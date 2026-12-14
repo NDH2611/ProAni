@@ -1,6 +1,7 @@
 FROM php:8.4-apache
 ENV PROANI_MEDIA_LOCK_FILE=/run/proani-locks/media.lock
-RUN docker-php-ext-install pdo_mysql && a2enmod rewrite headers expires deflate \
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/* \
+ && docker-php-ext-install pdo_mysql && a2enmod rewrite headers expires deflate \
  && php -r 'exit(extension_loaded("sodium") && extension_loaded("fileinfo") && in_array("argon2id",password_algos(),true) ? 0 : 1);'
 WORKDIR /srv/xampp/htdocs/ProAni
 COPY --chown=root:root index.html .htaccess ./

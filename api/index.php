@@ -15,8 +15,12 @@ require_once __DIR__ . '/routes/books.php';
 require_once __DIR__ . '/routes/media.php';
 require_once __DIR__ . '/routes/privacy.php';
 require_once __DIR__ . '/routes/tet.php';
+require_once __DIR__ . '/routes/music.php';
 $router = new Router();
 $router->post('/v1/tet/action', 'tetActionHandler');
+$router->get('/v1/music/playlist', 'musicPlaylist');
+$router->post('/v1/music/playlist', 'musicSavePlaylist');
+$router->post('/v1/music/upload', 'musicUpload');
 $router->get('/v1/privacy/notice','privacyNoticeHandler');
 $router->get('/v1/privacy/state','privacyStateHandler');
 $router->post('/v1/privacy/state','privacyChangeHandler');
@@ -24,7 +28,7 @@ $router->post('/v1/privacy/export','privacyExportHandler');
 $router->get('/v1/media/quota','mediaQuotaHandler');
 $router->post('/v1/media/upload','mediaUploadHandler');
 $router->get('/v1/media/file','mediaFileHandler');
-foreach (PROANI_BOOK_IDS as $bookId) {
+foreach (PROANI_PAGE_BOOK_IDS as $bookId) {
     $router->get('/v1/books/'.$bookId, static fn()=>bookGet($bookId));
     $router->post('/v1/books/'.$bookId, static fn()=>bookSave($bookId));
 }

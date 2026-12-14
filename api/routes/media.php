@@ -34,9 +34,51 @@ function mediaUploadHandler(): never {
     if($deduplicated===null)errorResponse('Storage quota reached. No upload saved.',507);
     successResponse(['url'=>'api/v1/media/file?id='.$id,'deduplicated'=>$deduplicated]);
 }
+function mediaAudioRange(?string $header,int $size): ?array {
+    if ($header === null || !preg_match('/^bytes=(\d{0,18})-(\d{0,18})$/D', $header, $match)
+        || ($match[1] === '' && $match[2] === '')) return null;
+    if ($match[1] === '') {
+        $suffix = (int)$match[2];
+        return $suffix === 0 ? [] : [max(0, $size - $suffix), $size - 1];
+    }
+    $start = (int)$match[1];
+    $end = $match[2] === '' ? $size - 1 : min($size - 1, (int)$match[2]);
+    return $start > $end ? [] : [$start, $end];
+}
+
 function mediaFileHandler(): never {
-    requireUser();session_write_close();$c=mediaConfigForHttp();requirePrivacyConsent($c['key']);$id=$_GET['id']??'';if(!is_string($id))errorResponse('Not found',404);$m=mediaMeta($c,$id);if(!$m)errorResponse('Not found',404);
-    // Authenticate the complete object before emitting any bytes. Verify first, then stream; no plaintext download temp file.
-    $in=fopen($c['dir'].'/'.$id.'.bin','rb');
-    try{mediaDecrypt($in,null,$c['key'],(int)$m['size'],$id);rewind($in);if(ob_get_level())ob_end_clean();header('Content-Type: '.$m['mime']);header('Content-Length: '.$m['size']);header('Cache-Control: private, no-store');header('X-Content-Type-Options: nosniff');header('Accept-Ranges: none');mediaDecrypt($in,fopen('php://output','wb'),$c['key'],(int)$m['size']);}finally{fclose($in);}exit;
+    requireUser();
+    session_write_close();
+    $config=mediaConfigForHttp();
+    requirePrivacyConsent($config['key']);
+    $id=$_GET['id']??'';
+    $meta=is_string($id)?mediaMeta($config,$id):null;
+    if(!$meta)errorResponse('Not found',404);
+    $size=(int)$meta['size'];
+    $audio=str_starts_with($meta['mime'],'audio/');
+    $range=$audio?mediaAudioRange($_SERVER['HTTP_RANGE']??null,$size):null;
+    header('Accept-Ranges: '.($audio?'bytes':'none'));
+    if($range===[]){
+        header('Content-Range: bytes */'.$size);
+        errorResponse('Invalid media range',416);
+    }
+    $in=fopen($config['dir'].'/'.$id.'.bin','rb');
+    if(!$in)errorResponse('Not found',404);
+    try{
+        // Verify the complete object before committing headers or streaming, including for seeks.
+        mediaDecrypt($in,null,$config['key'],$size,$id);
+        rewind($in);
+        if(ob_get_level())ob_end_clean();
+        header('Content-Type: '.$meta['mime']);
+        header('Cache-Control: private, no-store');
+        header('X-Content-Type-Options: nosniff');
+        if($range!==null){
+            [$start,$end]=$range;
+            http_response_code(206);
+            header("Content-Range: bytes $start-$end/$size");
+            header('Content-Length: '.($end-$start+1));
+        }else header('Content-Length: '.$size);
+        mediaDecrypt($in,fopen('php://output','wb'),$config['key'],$size,null,$range);
+    }finally{fclose($in);}
+    exit;
 }

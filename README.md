@@ -22,6 +22,12 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 - Mỗi tài khoản nhận thưởng một lần, bằng cách nhận chắc **250.000 vnđ** hoặc mở một trong chín bao. Mỗi lượt tráo thủ công có xác suất độc lập **1/3** xuất hiện bao Secret **599.000 vnđ**, tối đa chín lượt. Đăng nhập lại vẫn thấy kết quả đã lưu trong MariaDB.
 - Sau khi nhận thưởng, nút **Countdown Tết năm sau** đếm đến mùng 1 Tết gần nhất kể từ Tết 2028. Máy chủ tính mùng 1 theo lịch âm Việt Nam và chuyển sang kỳ tiếp theo lúc 00:00 giờ Việt Nam. Người chơi vẫn có thể xem lại kết quả lì xì đã lưu.
 
+### Occasion Music
+
+- Bấm **Danh sách phát** hoặc tên bài đang hiện trên máy phát để thêm nhạc, đổi tên, thay ảnh bìa và sắp xếp thứ tự. Hai tài khoản dùng chung danh sách. Khi hết bài, máy phát chuyển sang bài tiếp theo theo thứ tự đã lưu.
+- Tải MP3, MP4 hoặc M4A tối đa 100 MiB mỗi tệp. Docker Home dùng FFmpeg để lưu phần âm thanh AAC của MP4 hoặc M4A. Có thể thêm ảnh PNG, JPEG hoặc WebP.
+- Home lưu nhạc và ảnh bìa trong kho mã hóa `C:\xampp\proani-private\home-runtime\private\media`. Danh sách và thứ tự bài hát được lưu trong MariaDB, cùng với cơ chế sao lưu hiện tại. Có thể xóa bản gốc trên thiết bị sau khi thấy bài trong danh sách và phát thử thành công.
+
 ### Lịch sử phiên bản
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |

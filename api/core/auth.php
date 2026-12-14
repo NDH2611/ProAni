@@ -31,11 +31,11 @@ function requireUser(): int {
     if (!isset($_SESSION['uid'])) errorResponse('Authentication required',401);
     return (int)$_SESSION['uid'];
 }
-function authJson(): array {
+function authJson(int $maxBytes = 4096): array {
     $type = strtolower(trim(explode(';', $_SERVER['CONTENT_TYPE'] ?? '')[0]));
     if ($type !== 'application/json') errorResponse('JSON required',415);
-    $raw = file_get_contents('php://input', false, null, 0, 4097);
-    if ($raw === false || strlen($raw)>4096) errorResponse('Request too large',413);
+    $raw = file_get_contents('php://input', false, null, 0, $maxBytes + 1);
+    if ($raw === false || strlen($raw)>$maxBytes) errorResponse('Request too large',413);
     try { $data = json_decode($raw,true,8,JSON_THROW_ON_ERROR); } catch (JsonException $e) { errorResponse('Invalid JSON',400); }
     if (!is_array($data) || array_is_list($data)) errorResponse('Invalid JSON object',400);
     return $data;
