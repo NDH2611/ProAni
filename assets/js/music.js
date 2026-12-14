@@ -21,31 +21,50 @@ const Music = (() => {
  let strength = 0;
 
  const stars = Array.from({length:156},()=>[Math.random(),Math.random(),Math.random()]);
- const colors = ['#ffc891','#fff0bf','#efaddd','#9bd5ff'];
- const outline = Array.from({length:120},(_,index)=>{
-  const t=index*2*Math.PI/120;
+ const heartColors = ['#ae425d','#e46579','#ff8792','#ffaaa2','#ffd9c9'];
+ const baseColors = ['#79566c','#a78092','#d5a5b0','#f3d9cd'];
+ const outline = Array.from({length:144},(_,index)=>{
+  const t=index*2*Math.PI/144;
   return [Math.sin(t)**3/2,-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/32];
  });
- function insideHeart(x,y){
-  let inside=false;
+ function heartDepth(x,y){
+  let inside=false, edge=Infinity;
   for(let i=0,j=outline.length-1;i<outline.length;j=i++){
    const [ax,ay]=outline[i], [bx,by]=outline[j];
    if((ay>y)!==(by>y)&&x<(bx-ax)*(y-ay)/(by-ay)+ax)inside=!inside;
+   edge=Math.min(edge,(x-ax)**2+(y-ay)**2);
   }
-  return inside;
+  return inside?Math.sqrt(edge):-1;
  }
- const particles = Array.from({length:1550},(_,index)=>{
-  const rim=index%4===0;
-  let x,y;
+
+ const particles = Array.from({length:5200},(_,index)=>{
+  const rim=index%3===0;
+  let x,y,depth;
   if(rim){
-   [x,y]=outline[(index*17/4)%outline.length];
-   x+=(Math.random()-.5)*.046;
-   y+=(Math.random()-.5)*.046;
+   [x,y]=outline[Math.floor(Math.random()*outline.length)];
+   x+=(Math.random()-.5)*.052;
+   y+=(Math.random()-.5)*.052;
+   depth=0;
   }else{
-   do{x=Math.random()-.5;y=Math.random()*.79-.24;}while(!insideHeart(x,y));
+   do{
+    x=Math.random()-.5;
+    y=Math.random()*.96-.42;
+    depth=heartDepth(x,y);
+   }while(depth<0);
   }
-  return [x,y,Math.random(),index%colors.length,rim];
+  const light=Math.random();
+  const edgeLight=Math.max(0,1-depth*6);
+  const color=heartColors[Math.min(4,Math.floor(light*3.3+edgeLight*1.3))];
+  return [x,y*.94,color,(.33+light*.64)*(.54+edgeLight*.46),.55+light*.92,Math.random()*Math.PI*2];
  });
+ const pedestal = Array.from({length:1700},(_,index)=>{
+  const angle=Math.random()*2*Math.PI;
+  const ring=index%3===0;
+  const r=ring?.89+Math.random()*.09:Math.sqrt(Math.random())*.91;
+  const light=Math.random();
+  return [angle,r,baseColors[Math.floor(light*baseColors.length)],(.22+light*.57)*(ring?.98:.81),.45+light*.72];
+ });
+ let lastFrame=0, time=0;
 
  function note(message = '', inDialog = dialog.open) {
   const el = find(inDialog ? '.music-dialog-status' : '.music-status');
@@ -74,16 +93,33 @@ const Music = (() => {
    energy/=12*255;
   }
   strength+=(energy-strength)*(energy>strength?.36:.16);
-  const size=Math.min(w*.88,h*1.19)*(1+.18*strength);
-  const centerY=h*.5-1-size*.065;
-  const count=w<430?820:particles.length;
-  for(let i=0;i<count;i++){
-   const [x,y,light,color,rim]=particles[i];
-   const lift=1+strength*Math.sin(i*.51)*.14;
-   const point=.7+light*1.7+strength*1.4;
-   heartPaint.fillStyle=colors[color];
-   heartPaint.globalAlpha=.24+light*.51+(rim?.16:0);
-   heartPaint.fillRect(w/2+x*size*lift,centerY+y*size*lift,point,point);
+  const density=heart.width/heart.clientWidth||1;
+  const size=Math.min(w*.78,h*.74,410*density);
+  const centerY=h*.46-size*.22;
+  const baseY=centerY+size*.70;
+  const mobile=heart.clientWidth<430;
+  const currentSize=size*(1+.09*strength);
+  const shift=time*.00029;
+
+  for(let i=0;i<pedestal.length;i+=mobile?2:1){
+   const [angle,r,color,alpha,point]=pedestal[i];
+   const theta=angle+shift*(i%3===0?.45:1);
+   const spread=1+strength*.10;
+   const x=w/2+Math.cos(theta)*r*size*.53*spread;
+   const y=baseY+Math.sin(theta)*r*size*.18*spread;
+   heartPaint.fillStyle=color;
+   heartPaint.globalAlpha=alpha*(.79+Math.sin(theta)*.21);
+   heartPaint.fillRect(x,y,point*density,point*density);
+  }
+
+  for(let i=0;i<particles.length;i+=mobile?2:1){
+   const [x,y,color,alpha,point,phase]=particles[i];
+   const ripple=1+strength*Math.sin(phase+shift*17)*.042;
+   const shimmer=.85+Math.sin(phase+shift*12)*.15;
+   heartPaint.fillStyle=color;
+   heartPaint.globalAlpha=alpha*shimmer;
+   const dot=point*density*(1+strength*.24);
+   heartPaint.fillRect(w/2+x*currentSize*ripple,centerY+y*currentSize*ripple,dot,dot);
   }
   heartPaint.globalAlpha=1;
  }
@@ -104,10 +140,14 @@ const Music = (() => {
   }
  }
 
- function animate(){
+ function animate(now){
   raf=0;
   if(!active)return;
-  paintHeart();
+  if(now-lastFrame>=30){
+   time+=lastFrame?Math.min(now-lastFrame,45):0;
+   lastFrame=now;
+   paintHeart();
+  }
   if(canAnimate())raf=requestAnimationFrame(animate);
  }
 
@@ -145,13 +185,13 @@ const Music = (() => {
  }
 
  function updateTransport(){
-  const playing = screen.dataset.playing==='true';
+  const playing = !audio.paused && !audio.ended;
+  screen.dataset.playRequested=String(playing);
   playButton.setAttribute('aria-label',playing?'Tạm dừng':'Phát');
   playButton.title=playing?'Tạm dừng':'Phát';
   playButton.disabled=!tracks.length;
   transport('previous').disabled=!neighboringTrack(-1);
   transport('next').disabled=!neighboringTrack(1);
-  transport('stop').disabled=!selected;
  }
 
  function updatePlayer(){
@@ -208,6 +248,7 @@ const Music = (() => {
   find('.music-duration').textContent=timeText(audio.duration);
  }
 
+ audio.addEventListener('play',updateTransport);
  audio.addEventListener('playing',()=>playbackState(true));
  for(const event of ['pause','waiting','emptied','error'])audio.addEventListener(event,()=>playbackState(false));
  for(const event of ['timeupdate','loadedmetadata','emptied'])audio.addEventListener(event,updateProgress);
@@ -219,7 +260,6 @@ const Music = (() => {
  seek.oninput=()=>{audio.currentTime=Number(seek.value);};
  find('.music-speed').onchange=event=>{audio.playbackRate=Number(event.target.value);};
  playButton.onclick=()=>{if(audio.paused)playTrack(current()||tracks[0]);else audio.pause();};
- transport('stop').onclick=()=>{audio.pause();if(Number.isFinite(audio.duration))audio.currentTime=0;};
  transport('previous').onclick=()=>playTrack(neighboringTrack(-1));
  transport('next').onclick=()=>playTrack(neighboringTrack(1));
  transport('repeat').onclick=event=>{
@@ -252,6 +292,48 @@ const Music = (() => {
   input.click();
  }
 
+ function editTitle(row,title,tools,track){
+  if(busy)return;
+  const form=document.createElement('form');
+  form.className='music-rename';
+  const input=document.createElement('input');
+  input.type='text';
+  input.maxLength=120;
+  input.required=true;
+  input.value=track.title;
+  input.setAttribute('aria-label','Tên bài hát');
+  const save=document.createElement('button');
+  save.type='submit';
+  save.textContent='Lưu';
+  const cancel=()=>{
+   form.remove();
+   title.hidden=false;
+   tools.hidden=false;
+   tools.querySelector('[aria-label="Đổi tên bài"]').focus();
+  };
+  form.append(input,save,button('Hủy','Hủy đổi tên',cancel));
+  form.onkeydown=event=>{
+   if(event.key!=='Escape')return;
+   event.preventDefault();
+   event.stopPropagation();
+   cancel();
+  };
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   const name=input.value.trim();
+   if(!name){input.focus();return;}
+   if(name===track.title){cancel();return;}
+   save.disabled=true;
+   await changeList(()=>tracks.map(item=>item.id===track.id?{...item,title:name}:item));
+   if(form.isConnected){save.disabled=false;input.focus();}
+  };
+  title.hidden=true;
+  tools.hidden=true;
+  row.append(form);
+  input.focus();
+  input.select();
+ }
+
  function renderList(){
   const rows=tracks.map((track,index)=>{
    const row=document.createElement('li');
@@ -270,8 +352,7 @@ const Music = (() => {
    [up.disabled,down.disabled]=[index===0,index===tracks.length-1];
    tools.append(up,down,
     button('Đổi tên','Đổi tên bài',()=>{
-     const name=prompt('Tên bài hát',track.title)?.trim();
-     if(name&&name!==track.title)changeList(()=>tracks.map(item=>item.id===track.id?{...item,title:name.slice(0,120)}:item));
+     editTitle(row,title,tools,track);
     }),
     button('Ảnh','Đổi ảnh bìa',()=>chooseCover(track)),
     button('Bỏ','Bỏ bài khỏi danh sách',()=>{
@@ -324,12 +405,12 @@ const Music = (() => {
   }
  }
 
- find('.music-title').onclick=()=>{
+ find('.music-cover').onclick=()=>{
   note('',true);
   dialog.showModal();
   if(!busy)readList();
  };
- find('.music-cover').onclick=()=>{const track=current();if(track)chooseCover(track);else find('.music-title').click();};
+
  find('.music-upload').onsubmit=async event=>{
   event.preventDefault();
   const form=event.currentTarget;
@@ -353,6 +434,7 @@ const Music = (() => {
    active=true;
    loaded=false;
    tracks=[];
+   list.replaceChildren();
    revision=0;
    busy=false;
    find('.music-upload button').disabled=false;

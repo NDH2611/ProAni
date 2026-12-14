@@ -24,7 +24,8 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 ### Occasion Music
 
-- Bấm **Danh sách phát** hoặc tên bài đang hiện trên máy phát để thêm nhạc, đổi tên, thay ảnh bìa và sắp xếp thứ tự. Hai tài khoản dùng chung danh sách. Khi hết bài, máy phát chuyển sang bài tiếp theo theo thứ tự đã lưu.
+- Bấm ô ảnh bìa trên máy phát để mở **Danh sách phát**. Tại đó có thể thêm nhạc, sửa tên ngay trong dòng bài hát, thay ảnh bìa và đổi thứ tự. Hai tài khoản dùng chung danh sách. Khi hết bài, máy phát chuyển sang bài tiếp theo theo thứ tự đã lưu.
+- Máy phát có một nút phát hoặc tạm dừng. Khi phát, kim đầu trái tim hạ xuống rãnh giữa và đĩa quay. Trái tim hạt hồng và đế sao phản ứng theo âm thanh.
 - Tải MP3, MP4 hoặc M4A tối đa 100 MiB mỗi tệp. Docker Home dùng FFmpeg để lưu phần âm thanh AAC của MP4 hoặc M4A. Có thể thêm ảnh PNG, JPEG hoặc WebP.
 - Home lưu nhạc và ảnh bìa trong kho mã hóa `C:\xampp\proani-private\home-runtime\private\media`. Danh sách và thứ tự bài hát được lưu trong MariaDB, cùng với cơ chế sao lưu hiện tại. Có thể xóa bản gốc trên thiết bị sau khi thấy bài trong danh sách và phát thử thành công.
 
@@ -32,6 +33,7 @@ ProAni là website cá nhân cho hai tài khoản, gồm tranh, nhật ký, albu
 
 | Phiên bản | Thay đổi chính | Tài liệu theo phiên bản |
 |---|---|---|
+| v1.0.8 | Occasion Music với playlist dùng chung, ảnh bìa, máy phát đĩa và trái tim hạt theo nhạc. | [Ghi chú v1.0.8](docs/releases/v1.0.8.md) |
 | v1.0.7.4 | Thu hẹp eo kính và làm rõ dòng cát chảy ở cổ đồng hồ. | [Ghi chú v1.0.7.4](docs/releases/v1.0.7.4.md) |
 | v1.0.7.3 | Bo hẹp cổ đồng hồ và nối cát ở ngăn trên với dòng cát chảy. | [Ghi chú v1.0.7.3](docs/releases/v1.0.7.3.md) |
 | v1.0.7.2 | Đồng hồ cát thủy tinh liền khối với cát vàng chuyển theo thời gian còn lại. | [Ghi chú v1.0.7.2](docs/releases/v1.0.7.2.md) |
